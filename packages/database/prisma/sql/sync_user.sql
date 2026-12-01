@@ -30,6 +30,12 @@ create trigger on_auth_user_created
   after insert or update on auth.users
   for each row execute procedure public.handle_new_or_updated_user();
 
+-- Only the trigger above runs this function (a trigger needs no EXECUTE
+-- grant to fire). Supabase grants EXECUTE on new functions to the Data API
+-- roles, which lists this SECURITY DEFINER function under /rest/v1/rpc, so
+-- take that back.
+revoke execute on function public.handle_new_or_updated_user() from public, anon, authenticated;
+
 -- Row-Level Security — defense-in-depth backstop alongside app-level role
 -- checks (see packages/auth). The Prisma migration
 -- 20260927100100_lock_down_data_api now enables RLS on EVERY public table,

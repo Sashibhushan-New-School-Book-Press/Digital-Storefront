@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import { NO_REFERRER_HEADERS, staticSecurityHeaders } from "@repo/security/headers";
+import { canonicalHostRedirects } from "@repo/security/redirect";
 
 const nextConfig: NextConfig = {
   // Self-contained server in .next/standalone, traced from the repo root -
@@ -24,6 +25,11 @@ const nextConfig: NextConfig = {
       { source: "/join/:path*", headers: NO_REFERRER_HEADERS },
       { source: "/reset-password", headers: NO_REFERRER_HEADERS },
     ];
+  },
+  // www.admin.<domain> -> admin.<domain> (NEXT_PUBLIC_ADMIN_URL, read at build
+  // time), so staff sign in on one host and keep one session.
+  async redirects() {
+    return canonicalHostRedirects(process.env.NEXT_PUBLIC_ADMIN_URL);
   },
 };
 

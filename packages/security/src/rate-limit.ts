@@ -109,13 +109,27 @@ export async function rateLimit(rule: RateLimitRule, identifier: string): Promis
 }
 
 /**
- * Best-effort client IP from proxy headers. On Vercel, `x-real-ip` and the
- * first `x-forwarded-for` hop are set by the platform and can't be spoofed
- * past it; elsewhere treat this as a hint, not an identity.
+ * The client IP that IP-keyed rate limits count against, taken from the
+ * header the hosting edge writes itself:
+ *  - Hostinger CDN appends the address that connected to it as the LAST
+ *    `x-forwarded-for` entry. Earlier entries are whatever the client sent,
+ *    so they're never used: a key read from one could be changed on every
+ *    request to walk past a per-IP limit.
+ *  - Vercel overwrites `x-forwarded-for` with the client's address alone, so
+ *    its last entry is that address too.
+ * `x-real-ip` is the fallback when there's no `x-forwarded-for`.
+ *
+ * Only as good as the edge: a request sent straight to the server's own
+ * address skips it and can carry any header, and a second proxy in front of
+ * Hostinger CDN (Cloudflare) would make every visitor look like that proxy.
+ * A rate-limit key, never an identity.
  */
 export function clientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return headers.get("x-real-ip")?.trim() || forwarded || "unknown";
+  const hops = (headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((hop) => hop.trim())
+    .filter(Boolean);
+  return hops[hops.length - 1] || headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 /** Shared limits, so the numbers live in one place. */

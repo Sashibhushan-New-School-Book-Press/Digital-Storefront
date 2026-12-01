@@ -1,5 +1,6 @@
 import { prisma } from "@repo/database";
-import { getCurrentStaff, listStaffAccounts } from "@repo/auth/server";
+import { listStaffAccounts } from "@repo/auth/server";
+import { requireStaffPage } from "@/lib/guard";
 import { EmptyState, ErrorBanner, PageHeader, Pill, SavedBanner, Table } from "@/components/ui";
 import { ConfirmButton, LinkButton } from "@/components/form-controls";
 import { AddStaffDialog } from "./add-staff-dialog";
@@ -43,14 +44,17 @@ export default async function RolesPage({
     error?: string;
   }>;
 }) {
+  // This page reads every staff account with the service-role key, so it
+  // checks the session itself rather than trusting proxy.ts alone. Any staff
+  // role may look; every action here is Owner-only (./actions.ts).
+  const me = await requireStaffPage();
   const { invited, roleChanged, staffRemoved, error } = await searchParams;
 
-  const [staffResult, invites, me] = await Promise.all([
+  const [staffResult, invites] = await Promise.all([
     listStaffAccounts()
       .then((rows) => ({ rows, error: null as string | null }))
       .catch((e: unknown) => ({ rows: [], error: e instanceof Error ? e.message : "Could not load staff." })),
     prisma.staffInvite.findMany({ where: { acceptedAt: null }, orderBy: { createdAt: "desc" } }),
-    getCurrentStaff(),
   ]);
 
   return (

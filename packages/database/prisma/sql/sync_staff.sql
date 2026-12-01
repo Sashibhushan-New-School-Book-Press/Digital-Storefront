@@ -57,6 +57,12 @@ create trigger on_auth_user_created
   after insert or update on auth.users
   for each row execute procedure public.handle_new_or_updated_user();
 
+-- Only the trigger above runs this function (a trigger needs no EXECUTE
+-- grant to fire). Supabase grants EXECUTE on new functions to the Data API
+-- roles, which lists this SECURITY DEFINER function under /rest/v1/rpc, so
+-- take that back.
+revoke execute on function public.handle_new_or_updated_user() from public, anon, authenticated;
+
 -- Row-Level Security backstop: a signed-in staff member may read only their
 -- own row (that's all getCurrentStaff() / the middleware role check need).
 -- The service-role key bypasses this for the future Owner-run staff admin.
