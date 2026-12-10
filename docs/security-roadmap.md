@@ -8,6 +8,7 @@ open, and the dashboard steps each environment needs.
   [security-incident-response.md](security-incident-response.md).
 - The full audit from 2026-09-27, with its write-up of every finding, is
   in git history: `git show d282696:docs/security-roadmap.md`.
+- A check-up on 2026-12-01, after the move to Hostinger, added N1–N4.
 
 ## Finding index
 
@@ -27,7 +28,9 @@ marked otherwise.
 | M1 | Webhook signature compare could throw | L1–L7 | Email wildcard match, invite race, token in referrer, email subject injection, audit diff hygiene, `noopener`, `server-only` guards |
 | M2 | No rate limiting | Phase 2.2 | Least-privilege `app_runtime` DB role |
 | M3 | CMS links accepted `javascript:` | Phase 2.3 | CI security pipeline |
-| M4 | Invite link built from the Host header | | |
+| M4 | Invite link built from the Host header | N1 | Per-IP limits read the client-forgeable first `X-Forwarded-For` entry |
+| N2 | Staff & roles page read every staff account with no page guard | N3 | Auth trigger functions executable over the Data API (`/rest/v1/rpc`) |
+| N4 | `cross-spawn` advisory (dev tooling); unused root `@anthropic-ai/sdk` | | |
 
 ## In place
 
@@ -41,7 +44,7 @@ marked otherwise.
 | Admin auth | Separate project; proxy 503 and boot refusal if it's missing; no cross-project key fallback; 12-character staff passwords; atomic single-use invites with `no-referrer` | `packages/auth/src/env.ts`, `apps/admin` |
 | E-books | Entitlement only through `includesEbook`; per-customer `LibraryDownload` with an atomic claim; cancelled, returned and refunded lines lose access; private bucket with 5-minute signed URLs; `%PDF-` + path check on upload | `apps/web/lib/library.ts`, `packages/storage` |
 | Headers | Enforced nonce CSP, HSTS (production), frame/referrer/permissions/COOP, `noindex` + `no-store` on admin and account pages | `packages/security/src/headers.ts`, both `proxy.ts` |
-| Rate limits | Checkout, coupons, account writes, library, books API, webhook, invites, uploads, password check | `packages/security/src/rate-limit.ts` |
+| Rate limits | Checkout, coupons, account writes, library, books API, webhook, invites, uploads, password check. Guests are keyed on the address the hosting edge appends (`clientIp()`) | `packages/security/src/rate-limit.ts` |
 | Uploads | Images: role, 4 MB cap, magic bytes, no SVG. Customer files: real Cloudmersive scan that fails closed, private staging, quarantine | `apps/admin/app/api/uploads`, `packages/storage/src/scan.ts` |
 | Admin pages | Anchored public paths; `requireStaffPage()` on every data-reading page | `apps/admin/proxy.ts`, `lib/guard.ts` |
 | Secrets | Boot check rejects secrets in `NEXT_PUBLIC_*`; per-app env lists trimmed; `server-only` guards | both `instrumentation.ts` |
@@ -69,8 +72,16 @@ marked otherwise.
     hold back whatever `effect` that version needs.
   - `zod` `^4.6.6` under `@vercel/cli-config` (GHSA-mrhx-c7xc-m3w5):
     `@vercel/blob` 2.x only takes `@vercel/oidc` 3.x, whose
-    `@vercel/cli-config` 0.3.1 pins zod 4.1.11. Remove the override once
+    `@vercel/cli-config` 0.3.1 pins zod 4.1.11. It now shares the root
+    `zod` 4.6.7 rather than a nested copy. Remove the override once
     `@vercel/blob` moves to `@vercel/oidc` 5 (`@vercel/cli-config` 0.4+).
+- **Admin-auth project, as of 2026-12-01:** Supabase's advisor reports
+  leaked-password protection **off** (Authentication → Attack Protection;
+  it needs a paid plan). Turn it on, and confirm the minimum password length
+  there is 12: the back office's forms enforce 12, but a signed-in staff
+  member can call Supabase Auth directly with whatever the project allows.
+- **`@supabase/ssr` is on 0.5.2** (latest 0.12). No advisory affects it;
+  upgrade it on its own, with the sign-in E2E tests, since 0.x minors break.
 - **Verify the database server's certificate.** `DATABASE_URL` uses
   `uselibpqcompat=true&sslmode=require`: encrypted, but the pooler's
   certificate isn't checked. node-postgres treats a bare `sslmode=require` as

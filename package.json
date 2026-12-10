@@ -44,9 +44,6 @@
     "turbo": "^2.3.0",
     "typescript": "^5.7.0"
   },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^0.131.0"
-  },
   "overrides": {
     "effect": "^3.22.1",
     "@vercel/cli-config": {

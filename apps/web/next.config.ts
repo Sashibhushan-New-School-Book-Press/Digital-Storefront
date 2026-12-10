@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import { staticSecurityHeaders } from "@repo/security/headers";
+import { canonicalHostRedirects } from "@repo/security/redirect";
 
 // `CACHE_STORE=redis` (set before the build — see docs/production-launch.md)
 // moves the data cache into Upstash Redis through cache-handler.mjs, shared
@@ -80,6 +81,9 @@ const nextConfig: NextConfig = {
   // listing was folded in. Keep every old link and bookmark working.
   async redirects() {
     return [
+      // The bare domain → www (NEXT_PUBLIC_STOREFRONT_URL, read at build
+      // time), so search engines index one copy and sessions live on one host.
+      ...canonicalHostRedirects(process.env.NEXT_PUBLIC_STOREFRONT_URL),
       { source: "/books", destination: "/educational-material/books", permanent: true },
       { source: "/ebooks", destination: "/educational-material/books", permanent: true },
       { source: "/books/:slug", destination: "/educational-material/books/:slug", permanent: true },

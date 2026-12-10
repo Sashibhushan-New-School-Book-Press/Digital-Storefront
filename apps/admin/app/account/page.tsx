@@ -1,11 +1,9 @@
-import { redirect } from "next/navigation";
-import { getCurrentStaff } from "@repo/auth/server";
+import { requireStaffPage } from "@/lib/guard";
 import { PageHeader } from "@/components/ui";
 import { AccountClient } from "./account-client";
 
 export default async function AccountPage() {
-  const user = await getCurrentStaff();
-  if (!user) redirect("/sign-in");
+  const user = await requireStaffPage();
 
   return (
     <div className="max-w-xl">

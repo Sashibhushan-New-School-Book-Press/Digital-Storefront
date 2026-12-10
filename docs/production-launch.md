@@ -207,11 +207,20 @@ import from GitHub):
   PORT=3200 node --env-file=apps/web/.env.local apps/web/.next/standalone/apps/web/server.js
   ```
 - **DNS** goes in hPanel → Domains → DNS.
-  - Make `www` canonical and redirect the bare domain to it. Hostinger runs
-    them as separate processes, which count against the plan.
+  - `www` is canonical. Each app permanently redirects its www/non-www
+    twin to the origin in `NEXT_PUBLIC_STOREFRONT_URL` /
+    `NEXT_PUBLIC_ADMIN_URL` (fixed at build time): the bare domain goes to
+    `www.`, and `www.admin.` goes to `admin.`. Point the twin hosts at the
+    same site, then check with `curl -I https://<domain>/`, which should
+    answer `308` with `location: https://www.<domain>/`.
   - Check that SSL is active on `www.` and `admin.`. Once HTTPS works, the
     apps' HSTS header takes effect, so never point these hosts back at
     plain HTTP.
+  - Keep Hostinger CDN on and don't proxy the site through Cloudflare as
+    well. Per-IP rate limits read the visitor address that Hostinger CDN
+    appends to `X-Forwarded-For` (`clientIp()` in `packages/security`);
+    behind a second proxy every visitor would share that proxy's address
+    and one rate-limit bucket.
 - **Final pass.** Re-check every URL (Supabase Site/Redirect URLs, the
   Razorpay webhook, `NEXT_PUBLIC_*_URL`) against the final hostnames, then
   redeploy both sites.
