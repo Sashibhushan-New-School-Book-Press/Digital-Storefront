@@ -12,7 +12,7 @@ import { CartSync } from "@/components/commerce/cart-sync";
 import { getCurrentUser } from "@repo/auth/server";
 import { withFallback } from "@/lib/safe-fetch";
 import { SAMPLE_SITE_SETTINGS } from "@/lib/sample-data";
-import { mailtoUrl, whatsAppUrl } from "@/lib/contact";
+import { emailLinks, isMobileRequest, whatsAppLinks } from "@/lib/contact";
 import { headers } from "next/headers";
 
 // Graphik is the reference face and isn't licensed here; Inter is the
@@ -40,16 +40,21 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Per-request CSP nonce minted by proxy.ts. next-themes injects an inline
   // script to avoid a theme flash; it only runs if it carries this nonce.
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const requestHeaders = await headers();
+  const nonce = requestHeaders.get("x-nonce") ?? undefined;
   // Who the cart and wishlist belong to. `cache()`d, so the header's own
-  // lookup reuses it; re-read on every sign-in/sign-out `router.refresh()`.
+  // lookup reuses it; re-read on sign-in's `router.refresh()` and on
+  // sign-out's full page load.
   const user = await withFallback(() => getCurrentUser(), null);
   const userId = user?.id ?? null;
   // WhatsApp number from env (read at request time, so changing it needs no
   // rebuild); the email is the admin-managed Site Settings contact address.
   const settings = await withFallback(() => getCachedSiteSettings(), null);
-  const whatsAppHref = whatsAppUrl(process.env.WHATSAPP_NUMBER, process.env.WHATSAPP_GREETING || undefined);
-  const emailHref = mailtoUrl(settings?.contactEmail, "Enquiry from the website");
+  const whatsApp = whatsAppLinks(process.env.WHATSAPP_NUMBER, process.env.WHATSAPP_GREETING || undefined);
+  const email = emailLinks(settings?.contactEmail, "Enquiry from the website");
+  // Phone or tablet? Picks the buttons' links in the first HTML; the browser
+  // re-checks (see ContactButtons).
+  const mobileGuess = isMobileRequest(requestHeaders.get("user-agent"), requestHeaders.get("sec-ch-ua-mobile"));
 
   return (
     <html lang="en" data-scroll-behavior="smooth" className={inter.variable} suppressHydrationWarning>
@@ -61,7 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <SiteHeader />
               <main className="flex-1">{children}</main>
               <SiteFooter />
-              <ContactButtons whatsAppHref={whatsAppHref} emailHref={emailHref} />
+              <ContactButtons whatsApp={whatsApp} email={email} mobileGuess={mobileGuess} />
             </WishlistProvider>
           </QueryProvider>
         </ThemeProvider>
