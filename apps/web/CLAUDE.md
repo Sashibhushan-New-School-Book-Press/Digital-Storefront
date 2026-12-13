@@ -37,6 +37,17 @@ Tests live in `testing/`; see `docs/testing.md`.
   origin must be added to the CSP in `proxy.ts`.
 - **Auth uses the storefront Supabase project.** This app never sets
   `NEXT_PUBLIC_AUTH_SUPABASE_*`, so customer accounts can't reach admin.
+- **Sign-in is email + password only.** Google sign-in was removed on
+  purpose; keep the provider off in the project.
+  - Sign-up needs the email confirmed ("Confirm email" on). The link in
+    the Supabase template (`packages/email/supabase/confirm-signup.html`)
+    lands on `app/auth/confirm`. That route verifies the token on the
+    server, signs the customer in and sends the welcome email, once.
+  - Forgot password: `app/forgot-password` sends the reset template, whose
+    link goes through `auth/confirm?type=recovery` to `app/reset-password`.
+    That page needs the session the link created.
+  - Both templates must be pasted into the project by hand; with
+    Supabase's default templates the links skip `auth/confirm`.
 - **Account pages read real data only.** Nothing under `app/(account)`
   uses sample data or `withFallback`.
 
@@ -204,6 +215,10 @@ set:
     as-is, and any other scheme is refused.
   - Downloads need `SUPABASE_SERVICE_ROLE_KEY` and the private `ebooks`
     bucket.
+- **Order emails.** `sendOrderPlacedEmail()` (`lib/orders.ts`) sends "Order
+  placed" once: from `placeCodOrder`, or from `settleOrderPayment()` when an
+  online payment lands. Every order email links to `/account/orders?order=<id>`,
+  which opens that order's pop-up.
 - **My Orders.** `account/orders/page.tsx` works out on the server what each
   order allows. It uses `@repo/database/returns` against the order, the
   customer's downloads and the admin-set return window.

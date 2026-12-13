@@ -10,10 +10,15 @@ import { resetTestDatabase, testDatabaseUrl } from "@repo/database/testing";
 
 const staff = vi.hoisted(() => ({ current: null as null | { id: string; email: string; role: string } }));
 const emails = vi.hoisted(() => [] as Record<string, unknown>[]);
+const refundEmails = vi.hoisted(() => [] as Record<string, unknown>[]);
 vi.mock("@repo/auth/server", () => ({ getCurrentStaff: async () => staff.current }));
 vi.mock("@repo/email", () => ({
   sendReturnUpdate: vi.fn(async (params: Record<string, unknown>) => {
     emails.push(params);
+    return { error: null };
+  }),
+  sendRefundSent: vi.fn(async (params: Record<string, unknown>) => {
+    refundEmails.push(params);
     return { error: null };
   }),
 }));
@@ -81,6 +86,7 @@ describe.skipIf(!testDatabaseUrl())("return and refund actions", () => {
     await resetTestDatabase(prisma);
     staff.current = support;
     emails.length = 0;
+    refundEmails.length = 0;
   });
   afterAll(() => prisma.$disconnect());
 
@@ -132,6 +138,10 @@ describe.skipIf(!testDatabaseUrl())("return and refund actions", () => {
     expect(await markRefundSent({ kind: "return", id: orderReturn.id })).toEqual({ ok: true });
     expect((await prisma.orderReturn.findUniqueOrThrow({ where: { id: orderReturn.id } })).refundedAt).not.toBeNull();
     expect(await markRefundSent({ kind: "return", id: orderReturn.id })).toMatchObject({ ok: false });
+    // The customer hears once that the money is on its way.
+    expect(refundEmails).toEqual([
+      expect.objectContaining({ orderId: orderReturn.orderId, refundCents: orderReturn.refundCents, cashOnDelivery: false }),
+    ]);
   });
 
   it("marks a wholly cancelled online order refunded once its refund is sent", async () => {

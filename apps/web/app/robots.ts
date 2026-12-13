@@ -13,6 +13,9 @@ const PRIVATE_PATHS = [
   "/self-publishing/wizard",
   "/sign-in",
   "/sign-up",
+  "/forgot-password",
+  "/reset-password",
+  "/auth/",
   "/unauthorized",
   "/api/",
 ];

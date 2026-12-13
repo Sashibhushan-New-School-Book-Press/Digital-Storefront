@@ -1,21 +1,35 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
-import { after } from "next/server";
 import { z } from "zod";
-import { hasOnlinePart, nextShipmentStatus, prisma, returnStock, type ShipmentStatus } from "@repo/database";
+import {
+  ORDER_FACTS_INCLUDE,
+  ORDER_SUMMARY_INCLUDE,
+  REFUSED_BY_PRESS,
+  getContent,
+  hasOnlinePart,
+  nextShipmentStatus,
+  prisma,
+  refusalRefundCents,
+  returnStock,
+  toOrderFacts,
+  toOrderSummary,
+  type ContentMap,
+  type ShipmentStatus,
+} from "@repo/database";
 import { getCurrentStaff } from "@repo/auth/server";
 import { assertRole, ORDER_WRITE_ROLES } from "@repo/auth/roles";
-import { sendOrderShipped } from "@repo/email";
+import { sendOrderProgress, sendOrderRefused, type OrderProgressStage } from "@repo/email";
 import { stockReturnedTags } from "@repo/cache/tags";
 import { revalidateStorefront } from "@/lib/storefront-cache";
 import { ORDER_STATS_TAG } from "@/lib/admin-cache";
 import { canMarkCashCollected } from "./cod";
-import { shippingEmail, storefrontOrdersUrl } from "./customer";
+import { customerEmailOf, emailAfterResponse } from "./customer";
 
 const SHIPMENT_STATUSES = [
   "AWAITING_APPROVAL",
   "PROCESSING",
+  "PREPARING",
   "SHIPPED",
   "OUT_FOR_DELIVERY",
   "DELIVERED",
@@ -46,16 +60,18 @@ export type MoveSalesOrderResult = { ok: true } | { ok: false; error: string };
 
 /**
  * Moves the printed part of a sales order one step: Accept or Deny a new
- * order, then Processing → Shipping → Out for delivery → Delivered.
+ * order, then Processing → Preparing for dispatch → Shipping → Out for
+ * delivery → Delivered. The customer is emailed at every step.
  *
  * Deny returns the order's printed copies to stock. If nothing in the order
  * was delivered online, the whole order is cancelled (`status` CANCELLED);
  * if it also held an e-book, only the parcel is — the e-book stays in the
- * customer's library. A refund of an online payment is still made by hand
- * from the Razorpay dashboard; the Sales Orders dialog says so.
+ * customer's library. What a paid order is owed back is recorded as a
+ * cancellation (`REFUSED_BY_PRESS`), so it shows under "Refunds to send";
+ * staff still send the money by hand from the Razorpay dashboard.
  *
  * Moving to Shipping needs the courier and tracking number, saved on the
- * order, and emails the customer that the parcel is on its way.
+ * order and put in the customer's email.
  */
 export async function moveSalesOrder(input: z.input<typeof moveSchema>): Promise<MoveSalesOrderResult> {
   const user = await getCurrentStaff();
@@ -111,7 +127,7 @@ export async function moveSalesOrder(input: z.input<typeof moveSchema>): Promise
   const standing = order.items.filter((item) => item.cancellationId === null);
   const cancelWholeOrder = to === "CANCELLED" && !hasOnlinePart(standing);
 
-  const restocked = await prisma.$transaction(async (tx) => {
+  const outcome = await prisma.$transaction(async (tx) => {
     const { count } = await tx.order.updateMany({
       where: { id: orderId, shipmentStatus: from },
       data: {
@@ -123,13 +139,20 @@ export async function moveSalesOrder(input: z.input<typeof moveSchema>): Promise
       },
     });
     if (count !== 1) return null;
-    if (to !== "CANCELLED") return [];
+    if (to !== "CANCELLED") return { restocked: [], refundCents: 0 };
+
+    // Read now that the update above holds the order's row lock — a
+    // customer's cancellation takes that lock too — so lines and refunds
+    // their cancellation has already settled aren't counted twice.
+    const facts = toOrderFacts(await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: ORDER_FACTS_INCLUDE }), new Set());
+    const refundCents = refusalRefundCents(facts);
+    if (refundCents > 0) {
+      await tx.orderCancellation.create({ data: { orderId, reason: REFUSED_BY_PRESS, refundCents } });
+    }
+
     // Checkout took these copies off the shelf; a refused parcel puts them
     // back. (An item staff only started counting after the order was placed
-    // gains copies it never lost — the same trade-off checkout makes.) Read
-    // now that the update above holds the order's row lock — a customer's
-    // cancellation takes that lock too — so copies their cancellation has
-    // already put back aren't put back twice.
+    // gains copies it never lost — the same trade-off checkout makes.)
     const lines = await tx.orderItem.findMany({
       where: { orderId, fulfillmentType: "SHIP", cancellationId: null },
       select: { productId: true, bookFormat: true, quantity: true, product: { select: { slug: true, productLine: true, type: true } } },
@@ -138,9 +161,9 @@ export async function moveSalesOrder(input: z.input<typeof moveSchema>): Promise
       tx,
       lines.map(({ productId, bookFormat, quantity }) => ({ productId, bookFormat, quantity }))
     );
-    return lines;
+    return { restocked: lines, refundCents };
   });
-  if (!restocked) return { ok: false, error: "Someone else has just updated this order. The list has been refreshed." };
+  if (!outcome) return { ok: false, error: "Someone else has just updated this order. The list has been refreshed." };
 
   await prisma.auditLog.create({
     data: {
@@ -153,31 +176,27 @@ export async function moveSalesOrder(input: z.input<typeof moveSchema>): Promise
         shipmentStatus: { from, to },
         ...(cancelWholeOrder && { status: { from: order.status, to: "CANCELLED" } }),
         ...(to === "SHIPPED" && { carrier, trackingNumber }),
+        ...(outcome.refundCents > 0 && { refundCents: outcome.refundCents }),
       },
     },
   });
 
-  if (to === "SHIPPED") {
-    const customerEmail = order.user?.email ?? order.guestEmail ?? shippingEmail(order.shippingAddress);
-    // After the response, and best-effort like every email here: the order
-    // is shipped whether or not the mail goes out, and nothing retries it.
-    if (customerEmail) {
-      after(async () => {
-        try {
-          const { error } = await sendOrderShipped({
-            to: customerEmail,
-            // The same short reference the customer sees on My Orders.
-            orderRef: `#${orderId.slice(-5)}`,
-            carrier: carrier!,
-            trackingNumber: trackingNumber!,
-            ordersUrl: storefrontOrdersUrl() ?? undefined,
-          });
-          if (error) console.error("[sales-orders] could not send the order-shipped email", error);
-        } catch (error) {
-          console.error("[sales-orders] could not send the order-shipped email", error);
-        }
-      });
-    }
+  const recipient = customerEmailOf(order);
+  const stage = PROGRESS_STAGE[to];
+  if (recipient && to === "CANCELLED") {
+    emailAfterResponse("order-refused", () =>
+      sendOrderRefused({ to: recipient, orderId, refundCents: outcome.refundCents, keepsEbook: !cancelWholeOrder })
+    );
+  } else if (recipient && stage) {
+    emailAfterResponse(`order-${stage}`, async () => {
+      // "Order confirmed" repeats the order; "Delivered" says how long returns stay open.
+      const summary =
+        stage === "accepted"
+          ? toOrderSummary(await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: ORDER_SUMMARY_INCLUDE }))
+          : null;
+      const returnWindowDays = stage === "delivered" ? returnWindowDaysOf(await getContent()) : null;
+      return sendOrderProgress({ to: recipient, orderId, stage, summary, carrier, trackingNumber, returnWindowDays });
+    });
   }
 
   revalidatePath("/supply/sales-orders");
@@ -185,8 +204,23 @@ export async function moveSalesOrder(input: z.input<typeof moveSchema>): Promise
   // The dashboard's cached revenue and order figures.
   revalidateTag(ORDER_STATS_TAG, { expire: 0 });
   // Returned copies change what the storefront shows as in stock.
-  if (restocked.length) revalidateStorefront(stockReturnedTags(restocked.map((item) => item.product)));
+  if (outcome.restocked.length) revalidateStorefront(stockReturnedTags(outcome.restocked.map((item) => item.product)));
   return { ok: true };
+}
+
+/** Which customer email each step the parcel moves to sends. */
+const PROGRESS_STAGE: Partial<Record<ShipmentStatus, OrderProgressStage>> = {
+  PROCESSING: "accepted",
+  PREPARING: "preparing",
+  SHIPPED: "shipped",
+  OUT_FOR_DELIVERY: "out_for_delivery",
+  DELIVERED: "delivered",
+};
+
+/** `policies.returnWindowDays`, read the way apps/web's policy pages read it. */
+function returnWindowDaysOf(content: ContentMap): number {
+  const days = Number.parseInt(content["policies.returnWindowDays"], 10);
+  return Number.isFinite(days) && days > 0 ? days : 7;
 }
 
 /**

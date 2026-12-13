@@ -60,13 +60,15 @@ marked otherwise.
 - **DPDP self-service:** customer account deletion and data export.
 - **Retention jobs:** purge abandoned `PENDING` orders and expired
   `staff_invites`. There's no job queue, so this needs a cron route.
-- **Dependencies:** `npm audit` is clean, but two transitive packages are
+- **Dependencies:** `npm audit` is clean, but three transitive packages are
   held on patched versions by hand. The root `package.json` declares each as
-  an override, but npm 11 doesn't carry root overrides into workspace
-  packages' dependencies, so the patched version was set in
-  `package-lock.json` by hand. `npm ls` calls both invalid, and
-  `npm update <name>` brings the old version back; `npm ci` and
-  `npm install` keep them.
+  an override, but npm 11 won't apply a new override to a package that's
+  already in `package-lock.json`, so the patched version was set there by
+  hand. `npm ls` calls them invalid, and `npm update <name>` brings the old
+  version back; `npm ci` and `npm install` keep them. Hostinger's dependency
+  scan (the dashboard's "Fix vulnerabilities") reads the deployed lockfile,
+  dev tools included, and gets advisories days before `npm audit` does, so
+  check it before a release too.
   - `effect` `^3.22.1` (GHSA-7589-6fvf-x4pw): Prisma 7's `@prisma/config`
     pins 3.20.0. Remove the override with the Prisma 8 upgrade, or it will
     hold back whatever `effect` that version needs.
@@ -75,6 +77,10 @@ marked otherwise.
     `@vercel/cli-config` 0.3.1 pins zod 4.1.11. It now shares the root
     `zod` 4.6.7 rather than a nested copy. Remove the override once
     `@vercel/blob` moves to `@vercel/oidc` 5 (`@vercel/cli-config` 0.4+).
+  - `mysql2` `^3.26.5` (GHSA-jxvc-9hcf-fw42 and nine others): Prisma 7's
+    CLI pins 3.24.4. The app never connects to MySQL, so this only clears
+    the scanners. Remove the override with the Prisma 8 upgrade if that
+    version pins a patched release.
 - **Admin-auth project, as of 2026-12-01:** Supabase's advisor reports
   leaked-password protection **off** (Authentication → Attack Protection;
   it needs a paid plan). Turn it on, and confirm the minimum password length

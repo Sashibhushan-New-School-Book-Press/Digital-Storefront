@@ -8,8 +8,11 @@ import {
   checkReturnSelection,
   discountedValueCents,
   isRefundDue,
+  isStaffRefusal,
   planCancellation,
+  refusalRefundCents,
   refundsSoFarCents,
+  REFUSED_BY_PRESS,
   returnBlock,
   returnReasonLabel,
   returnRefundCents,
@@ -66,9 +69,11 @@ const delivered = (overrides: Partial<OrderFacts> = {}) =>
   order({ shipmentStatus: "DELIVERED", deliveredAt: DELIVERED_AT, paymentStatus: "CAPTURED", ...overrides });
 
 describe("cancelling", () => {
-  it("is open until the parcel ships", () => {
+  it("is open until the parcel is being packed", () => {
     expect(canCancel(order({ shipmentStatus: "AWAITING_APPROVAL" }))).toBe(true);
     expect(canCancel(order({ shipmentStatus: "PROCESSING" }))).toBe(true);
+    expect(cancelBlock(order({ shipmentStatus: "PREPARING" }), line())).toBe("PACKING");
+    expect(canCancel(order({ shipmentStatus: "PREPARING" }))).toBe(false);
     for (const shipmentStatus of ["SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"] as const) {
       expect(cancelBlock(order({ shipmentStatus }), line())).toBe("SHIPPED");
       expect(canCancel(order({ shipmentStatus }))).toBe(false);
@@ -92,6 +97,9 @@ describe("cancelling", () => {
   it("hands an e-book bought with a parcel over to returns once the parcel leaves", () => {
     const mixed = order({ shipmentStatus: "SHIPPED", items: [line(), ebookLine()] });
     expect(cancelBlock(mixed, mixed.items[1]!)).toBe("SHIPPED");
+    // Once the parcel is being packed, the whole order is past cancelling.
+    const packing = order({ shipmentStatus: "PREPARING", items: [line(), ebookLine()] });
+    expect(cancelBlock(packing, packing.items[1]!)).toBe("PACKING");
     // A parcel staff refused never left, so the e-book can still go.
     const refused = order({ shipmentStatus: "CANCELLED", items: [line(), ebookLine()] });
     expect(cancelBlock(refused, refused.items[1]!)).toBeNull();
@@ -483,5 +491,41 @@ describe("refund maths", () => {
       returns: [{ status: "COMPLETED", reason: "WRONG_ITEM", refundCents: 20_000, printed: false }],
     });
     expect(returnRefundCents(mixed, [{ lineId: "paperback", quantity: 1 }], "DAMAGED")).toBe(54_900);
+  });
+});
+
+describe("staff refusing an order", () => {
+  const paid = (overrides: Partial<OrderFacts> = {}) => order({ status: "PAID", paymentStatus: "CAPTURED", ...overrides });
+
+  it("owes nothing on cash on delivery, which hadn't been paid", () => {
+    expect(refusalRefundCents(order({ paymentStatus: "CREATED" }))).toBe(0);
+  });
+
+  it("refunds the printed lines and the delivery charge", () => {
+    const items = [line()];
+    expect(refusalRefundCents(paid({ items, shippingCents: 4_000, totalCents: 54_000 }))).toBe(54_000);
+  });
+
+  it("leaves an e-book line alone: it stays in the library", () => {
+    const mixed = paid({ items: [line(), ebookLine()] });
+    expect(refusalRefundCents(mixed)).toBe(50_000);
+  });
+
+  it("skips lines the customer already cancelled, and never refunds twice", () => {
+    const items = [line(), line({ id: "second", cancelled: true })];
+    const facts = paid({ items, cancellations: [{ refundCents: 50_000 }] });
+    expect(refusalRefundCents(facts)).toBe(50_000);
+    expect(refusalRefundCents(paid({ items: [line({ cancelled: true })] }))).toBe(0);
+  });
+
+  it("takes the discount's share off", () => {
+    const facts = paid({ subtotalCents: 100_000, discountCents: 10_000, totalCents: 90_000, items: [line({ unitPriceCents: 100_000 })] });
+    expect(refusalRefundCents(facts)).toBe(90_000);
+  });
+
+  it("marks its record apart from a customer's own cancellation", () => {
+    expect(isStaffRefusal({ reason: REFUSED_BY_PRESS })).toBe(true);
+    expect(isStaffRefusal({ reason: "CHANGED_MIND" })).toBe(false);
+    expect(cancelReasonLabel(REFUSED_BY_PRESS)).toBe("We couldn't accept the order");
   });
 });

@@ -23,7 +23,7 @@ import { RATE_LIMITS, clientIp, rateLimit } from "@repo/security/rate-limit";
 import { isIndianState, type OrderBillingAddress, type OrderShippingAddress } from "@/lib/india-address";
 import { resolveDiscount } from "@/lib/discounts";
 import { ownsEbook } from "@/lib/library";
-import { sendOrderConfirmationEmail, settleOrderPayment } from "@/lib/orders";
+import { sendOrderPlacedEmail, settleOrderPayment } from "@/lib/orders";
 import type { StockMove } from "@repo/cache/tags";
 import {
   OutOfStockError,
@@ -514,7 +514,7 @@ export async function placeCodOrder(input: CheckoutInput): Promise<PlaceResult> 
   // the email goes out; a mail hiccup mustn't make the shopper think it
   // failed and order twice.
   const userEmail = user.email || prepared.order.shippingAddress.email;
-  after(() => sendOrderConfirmationEmail(order.id, userEmail));
+  after(() => sendOrderPlacedEmail(order.id, userEmail));
 
   return { ok: true, orderId: order.id, redirect: `/account/orders?placed=${order.id}` };
 }

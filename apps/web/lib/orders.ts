@@ -1,6 +1,6 @@
 import "server-only";
-import { Prisma, bookFormatLabel, prisma } from "@repo/database";
-import { sendOrderConfirmation } from "@repo/email";
+import { ORDER_SUMMARY_INCLUDE, Prisma, prisma, toOrderSummary } from "@repo/database";
+import { sendOrderPlaced } from "@repo/email";
 import { securityEvent } from "@repo/security/log";
 
 /**
@@ -81,35 +81,29 @@ export async function settleOrderPayment(params: {
     return "not_pending";
   }
 
-  await sendOrderConfirmationEmail(params.orderId);
+  await sendOrderPlacedEmail(params.orderId);
   return "settled";
 }
 
 /**
- * Emails the order confirmation. Never throws: by the time this runs the
- * order already stands, and a mail-provider failure mustn't undo it or make
- * the Razorpay webhook fail and retry. There is no automatic retry — a
+ * Emails "Order placed" (S2): the order, how to cancel it, and for an
+ * e-book, that it's ready in My Library. Never throws: by the time this runs
+ * the order already stands, and a mail-provider failure mustn't undo it or
+ * make the Razorpay webhook fail and retry. There is no automatic retry — a
  * failure is only logged.
  */
-export async function sendOrderConfirmationEmail(orderId: string, userEmail?: string): Promise<void> {
+export async function sendOrderPlacedEmail(orderId: string, userEmail?: string): Promise<void> {
   try {
     const order = await prisma.order.findUniqueOrThrow({
       where: { id: orderId },
-      include: { items: { include: { product: true } }, user: true },
+      include: { ...ORDER_SUMMARY_INCLUDE, user: { select: { email: true } } },
     });
     const to = userEmail || order.user?.email || order.guestEmail;
     if (!to) return;
-    await sendOrderConfirmation({
-      to,
-      orderId: order.id,
-      totalCents: order.totalCents,
-      items: order.items.map((item) => ({
-        title: item.bookFormat ? `${item.product.title} (${bookFormatLabel(item.bookFormat)})` : item.product.title,
-        quantity: item.quantity,
-        priceCents: item.unitPriceCents,
-      })),
-    });
+    const { hasParcel, hasEbook, ...summary } = toOrderSummary(order);
+    const { error } = await sendOrderPlaced({ to, orderId: order.id, summary, hasParcel, hasEbook });
+    if (error) console.error("[orders] could not send the order placed email", error);
   } catch (error) {
-    console.error("[orders] could not send the order confirmation email", error);
+    console.error("[orders] could not send the order placed email", error);
   }
 }

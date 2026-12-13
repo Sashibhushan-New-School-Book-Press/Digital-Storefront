@@ -8,7 +8,12 @@ import { createPendingOrder } from "./support/fixtures";
 // to prove the guarantees its comment promises.
 
 const sent = vi.hoisted(() => [] as unknown[]);
-vi.mock("@repo/email", () => ({ sendOrderConfirmation: vi.fn(async (email: unknown) => void sent.push(email)) }));
+vi.mock("@repo/email", () => ({
+  sendOrderPlaced: vi.fn(async (email: unknown) => {
+    sent.push(email);
+    return { error: null };
+  }),
+}));
 
 const { settleOrderPayment } = await import("@/lib/orders");
 

@@ -4,6 +4,7 @@ import {
   deliveryType,
   downloadedEbooks,
   isRefundDue,
+  isStaffRefusal,
   prisma,
   returnReasonLabel,
   toOrderFacts,
@@ -86,6 +87,9 @@ function toRow(order: OrderWithDetails, downloaded: ReadonlySet<string>): SalesO
     return quantity && quantity > 1 ? `${title} × ${quantity}` : title;
   };
   const cancelledLines = order.items.filter((item) => item.cancellationId !== null);
+  // Staff refusing the order leaves a cancellation record too (for its
+  // refund); only the customer's own count as "cancelled by customer".
+  const customerCancellations = order.cancellations.filter((cancellation) => !isStaffRefusal(cancellation));
   const refundDueCents =
     order.cancellations.filter(isRefundDue).reduce((sum, c) => sum + c.refundCents, 0) +
     order.returns.filter(isRefundDue).reduce((sum, r) => sum + r.refundCents, 0);
@@ -117,7 +121,7 @@ function toRow(order: OrderWithDetails, downloaded: ReadonlySet<string>): SalesO
     // The customer called off the order, or its parcel, themselves — as
     // opposed to staff denying it.
     customerCancelled:
-      order.cancellations.length === 0
+      customerCancellations.length === 0
         ? null
         : order.status === "CANCELLED" || order.status === "REFUNDED"
           ? "ORDER"
@@ -128,6 +132,7 @@ function toRow(order: OrderWithDetails, downloaded: ReadonlySet<string>): SalesO
     cancellations: order.cancellations.map((cancellation) => ({
       id: cancellation.id,
       createdAt: cancellation.createdAt.toISOString(),
+      byStaff: isStaffRefusal(cancellation),
       reasonLabel: cancelReasonLabel(cancellation.reason),
       note: cancellation.note,
       refundCents: cancellation.refundCents,

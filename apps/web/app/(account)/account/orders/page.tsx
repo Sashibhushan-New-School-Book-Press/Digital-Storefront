@@ -7,6 +7,7 @@ import {
   canReturn,
   cancelBlock,
   cancelReasonLabel,
+  isStaffRefusal,
   downloadedEbooksOf,
   planCancellation,
   prisma,
@@ -52,9 +53,9 @@ type OrderRow = Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
 export default async function OrderHistoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ placed?: string | string[] }>;
+  searchParams: Promise<{ placed?: string | string[]; order?: string | string[] }>;
 }) {
-  const [user, { placed }, pricing, policy] = await Promise.all([
+  const [user, { placed, order: openOrder }, pricing, policy] = await Promise.all([
     getCurrentUser(),
     searchParams,
     getCachedPricingConfig(),
@@ -83,6 +84,9 @@ export default async function OrderHistoryPage({
   // Set by the payment page after a cash-on-delivery order; only ever
   // matched against this customer's own orders.
   const justPlacedId = typeof placed === "string" ? placed : undefined;
+  // The link in every order email: open that order's pop-up. Only ever
+  // matched against this customer's own orders, so another id opens nothing.
+  const initialOpenId = typeof openOrder === "string" && orders.some((row) => row.id === openOrder) ? openOrder : undefined;
 
   return (
     <section>
@@ -99,7 +103,12 @@ export default async function OrderHistoryPage({
           </Link>
         </div>
       ) : (
-        <OrdersTable orders={orders} justPlacedId={justPlacedId} standardEta={pricing.delivery.standardEta} />
+        <OrdersTable
+          orders={orders}
+          justPlacedId={justPlacedId}
+          initialOpenId={initialOpenId}
+          standardEta={pricing.delivery.standardEta}
+        />
       )}
     </section>
   );
@@ -163,6 +172,7 @@ function toOrderDetail(order: OrderRow, downloaded: ReadonlySet<string>, now: Da
     cancellations: order.cancellations.map((cancellation) => ({
       id: cancellation.id,
       createdAt: cancellation.createdAt.toISOString(),
+      byStaff: isStaffRefusal(cancellation),
       reasonLabel: cancelReasonLabel(cancellation.reason),
       note: cancellation.note,
       refundCents: cancellation.refundCents,

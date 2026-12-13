@@ -15,7 +15,8 @@ import { safeNextPath } from "@repo/security/redirect";
 // No sign-up here, by design (see apps/admin/CLAUDE.md, "Staff access is
 // Owner-granted, not self-service"): every staff account is created by an
 // Owner from Staff & roles, never by someone showing up at this form. Email
-// sign-ups are also disabled on the auth project itself.
+// sign-ups are also disabled on the auth project itself. Email and password
+// only: Google sign-in was removed on purpose.
 
 function SignInForm() {
   const router = useRouter();
@@ -47,16 +48,6 @@ function SignInForm() {
     }
     router.push(next);
     router.refresh();
-  }
-
-  async function handleGoogle() {
-    setError(null);
-    const supabase = createClient();
-    const { error: authError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}${next}` },
-    });
-    if (authError) setError("Google sign-in isn't available. Use your email and password.");
   }
 
   return (
@@ -96,15 +87,6 @@ function SignInForm() {
             {loading ? "Please wait…" : "Sign in"}
           </button>
         </form>
-
-        <div className="my-5 flex items-center gap-3">
-          <span className="h-px flex-1 bg-line" />
-          <span className="text-xs text-ink-muted">or continue with</span>
-          <span className="h-px flex-1 bg-line" />
-        </div>
-        <button type="button" onClick={handleGoogle} className={buttonClass("secondary", "w-full")}>
-          Google
-        </button>
       </div>
     </div>
   );

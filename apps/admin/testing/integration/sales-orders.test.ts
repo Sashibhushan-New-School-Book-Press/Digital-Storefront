@@ -11,7 +11,17 @@ import { resetTestDatabase, testDatabaseUrl } from "@repo/database/testing";
 
 const staff = vi.hoisted(() => ({ current: null as null | { id: string; email: string; role: string } }));
 vi.mock("@repo/auth/server", () => ({ getCurrentStaff: async () => staff.current }));
-vi.mock("@repo/email", () => ({ sendOrderShipped: vi.fn(async () => ({ error: null })) }));
+const emails = vi.hoisted(() => [] as { kind: string; params: Record<string, unknown> }[]);
+vi.mock("@repo/email", () => ({
+  sendOrderProgress: vi.fn(async (params: Record<string, unknown>) => {
+    emails.push({ kind: "progress", params });
+    return { error: null };
+  }),
+  sendOrderRefused: vi.fn(async (params: Record<string, unknown>) => {
+    emails.push({ kind: "refused", params });
+    return { error: null };
+  }),
+}));
 vi.mock("@/lib/storefront-cache", () => ({ revalidateStorefront: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), unstable_cache: (fn: unknown) => fn }));
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => void task() }));
@@ -37,15 +47,21 @@ async function book(stockQty: number) {
 type Line = { kind: "paperback" | "bundle" | "ebook"; quantity?: number; cancelled?: boolean };
 
 /** An online order for one book, some of whose lines the customer has already cancelled. */
-async function order(productId: string, lines: Line[], shipmentStatus: ShipmentStatus = "AWAITING_APPROVAL") {
+async function order(
+  productId: string,
+  lines: Line[],
+  shipmentStatus: ShipmentStatus = "AWAITING_APPROVAL",
+  money: { totalCents: number; shippingCents?: number } = { totalCents: 0 }
+) {
   const customer = await prisma.user.create({ data: { id: randomUUID(), email: `reader-${randomUUID()}@example.test` } });
   const created = await prisma.order.create({
     data: {
       userId: customer.id,
       status: "PAID",
       shipmentStatus,
-      subtotalCents: 0,
-      totalCents: 0,
+      subtotalCents: money.totalCents - (money.shippingCents ?? 0),
+      shippingCents: money.shippingCents ?? 0,
+      totalCents: money.totalCents,
       items: {
         create: lines.map((line) => ({
           productId,
@@ -56,7 +72,7 @@ async function order(productId: string, lines: Line[], shipmentStatus: ShipmentS
           includesEbook: line.kind !== "paperback",
         })),
       },
-      payment: { create: { amountCents: 0, method: "UPI", status: "CAPTURED" } },
+      payment: { create: { amountCents: money.totalCents, method: "UPI", status: "CAPTURED" } },
     },
     include: { items: true },
   });
@@ -81,6 +97,7 @@ describe.skipIf(!testDatabaseUrl())("moving a sales order the customer has partl
   beforeEach(async () => {
     await resetTestDatabase(prisma);
     staff.current = support;
+    emails.length = 0;
   });
   afterAll(() => prisma.$disconnect());
 
@@ -165,13 +182,48 @@ describe.skipIf(!testDatabaseUrl())("moving a sales order the customer has partl
 
   it("leaves deliveredAt alone on every other step", async () => {
     const product = await book(5);
-    const placed = await order(product.id, [{ kind: "paperback" }], "PROCESSING");
+    const placed = await order(product.id, [{ kind: "paperback" }], "PREPARING");
 
-    await moveSalesOrder({ orderId: placed.id, from: "PROCESSING", move: "advance", carrier: "India Post", trackingNumber: "EE123IN" });
+    await moveSalesOrder({ orderId: placed.id, from: "PREPARING", move: "advance", carrier: "India Post", trackingNumber: "EE123IN" });
 
     expect(await prisma.order.findUniqueOrThrow({ where: { id: placed.id } })).toMatchObject({
       shipmentStatus: "SHIPPED",
       deliveredAt: null,
     });
+  });
+
+  it("records what a paid order is owed when staff deny it, and tells the customer", async () => {
+    const product = await book(5);
+    // One paperback at ₹499 plus ₹40 delivery, paid online.
+    const placed = await order(product.id, [{ kind: "paperback" }], "AWAITING_APPROVAL", {
+      totalCents: 53_900,
+      shippingCents: 4_000,
+    });
+
+    expect(await moveSalesOrder({ orderId: placed.id, from: "AWAITING_APPROVAL", move: "deny" })).toEqual({ ok: true });
+
+    // Listed under "Refunds to send", apart from any customer cancellation.
+    expect(await prisma.orderCancellation.findFirstOrThrow({ where: { orderId: placed.id } })).toMatchObject({
+      reason: "REFUSED_BY_PRESS",
+      refundCents: 53_900,
+      refundedAt: null,
+    });
+    expect(emails).toEqual([
+      { kind: "refused", params: expect.objectContaining({ orderId: placed.id, refundCents: 53_900, keepsEbook: false }) },
+    ]);
+  });
+
+  it("emails each step the parcel moves to", async () => {
+    const product = await book(5);
+    const placed = await order(product.id, [{ kind: "paperback" }], "PROCESSING");
+
+    expect(await moveSalesOrder({ orderId: placed.id, from: "PROCESSING", move: "advance" })).toEqual({ ok: true });
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: placed.id } })).toMatchObject({ shipmentStatus: "PREPARING" });
+    expect(
+      await moveSalesOrder({ orderId: placed.id, from: "PREPARING", move: "advance", carrier: "Delhivery", trackingNumber: "DL-1" })
+    ).toEqual({ ok: true });
+
+    expect(emails.map(({ params }) => params.stage)).toEqual(["preparing", "shipped"]);
+    expect(emails[1]!.params).toMatchObject({ carrier: "Delhivery", trackingNumber: "DL-1" });
   });
 });

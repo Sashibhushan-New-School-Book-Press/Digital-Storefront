@@ -21,7 +21,6 @@ import { securityEvent } from "@repo/security/log";
 import { RATE_LIMITS, rateLimit } from "@repo/security/rate-limit";
 import { ORDER_CHANGES_INCLUDE, lineLabel } from "@/lib/order-changes";
 import { getPolicyDetails } from "@/lib/policies";
-import { siteUrl } from "@/lib/site-url";
 import { expireReturnedStock } from "@/lib/stock";
 
 /**
@@ -159,11 +158,10 @@ export async function cancelOrder(input: z.input<typeof cancelSchema>): Promise<
       try {
         const { error } = await sendOrderCancelled({
           to,
-          orderRef: `#${orderId.slice(-5)}`,
+          orderId,
           items: lines.map((item) => lineLabel(item)),
           partial: !plan.cancelsOrder,
           refundCents: plan.refundCents,
-          ordersUrl: `${siteUrl()}/account/orders`,
         });
         if (error) console.error("[orders] could not send the cancellation email", error);
       } catch (error) {
@@ -255,11 +253,10 @@ export async function requestReturn(input: z.input<typeof returnSchema>): Promis
         const { error } = await sendReturnUpdate({
           to,
           stage: "requested",
-          orderRef: `#${orderId.slice(-5)}`,
+          orderId,
           items: picked.map(({ item, choice }) => lineLabel(item, choice.quantity)),
           refundCents,
           cashOnDelivery: order.payment?.method === "COD",
-          ordersUrl: `${siteUrl()}/account/orders`,
         });
         if (error) console.error("[orders] could not send the return-requested email", error);
       } catch (error) {

@@ -98,6 +98,9 @@ export * from "./stock";
 // back, and what it refunds — My Orders in apps/web, Sales Orders in apps/admin.
 export * from "./returns";
 export * from "./downloads";
+// What an order email shows of an order — apps/web's "placed" email and
+// apps/admin's "confirmed" email.
+export * from "./order-summary";
 
 import { mergeContent, type ContentMap } from "./content";
 import {

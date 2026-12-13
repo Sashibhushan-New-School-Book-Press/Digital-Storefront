@@ -4,8 +4,12 @@
  * "offline" (a parcel staff must approve, pack and send), and the steps the
  * offline part goes through, kept in `Order.shipmentStatus`.
  *
- *   AWAITING_APPROVAL → PROCESSING → SHIPPED → OUT_FOR_DELIVERY → DELIVERED
+ *   AWAITING_APPROVAL → PROCESSING → PREPARING → SHIPPED → OUT_FOR_DELIVERY → DELIVERED
  *          └──────────→ CANCELLED (staff refused the order)
+ *
+ * PROCESSING is "accepted"; PREPARING is "being packed", the point after
+ * which the customer can no longer cancel (returns.ts). Each step is emailed
+ * to the customer.
  *
  * apps/admin moves an order along these steps; apps/web shows the customer
  * where it is. Pure data with `type`-only imports, so Client Components in
@@ -18,6 +22,7 @@ import type { FulfillmentType, ShipmentStatus } from "@prisma/client";
 export const SHIPMENT_STEPS = [
   "AWAITING_APPROVAL",
   "PROCESSING",
+  "PREPARING",
   "SHIPPED",
   "OUT_FOR_DELIVERY",
   "DELIVERED",
@@ -27,6 +32,7 @@ export const SHIPMENT_STEPS = [
 export const SHIPMENT_STATUS_LABEL: Record<ShipmentStatus, string> = {
   AWAITING_APPROVAL: "Awaiting approval",
   PROCESSING: "Processing",
+  PREPARING: "Preparing for dispatch",
   SHIPPED: "Shipping",
   OUT_FOR_DELIVERY: "Out for delivery",
   DELIVERED: "Delivered",

@@ -4,23 +4,22 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@repo/auth/client";
 import { safeNextPath } from "@repo/security/redirect";
 import { buttonClass } from "@/components/primitives";
-import { AuthShell, Field, GoogleButton, SwitchLink, friendlyAuthError } from "@/components/auth/auth-parts";
+import { AuthShell, Field, PasswordChecklist, SwitchLink, friendlyAuthError } from "@/components/auth/auth-parts";
 import {
   type FieldErrors,
   type SignUpValues,
   NAME_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
-  PASSWORD_RULES,
   fieldErrors,
   signUpSchema,
 } from "@/lib/auth-schemas";
 
-// FR-5.1: registration via email or Google (Supabase Auth), shown as
-// "Create an account". Until transactional email (Resend) is connected the
-// storefront Supabase project runs with "Confirm email" OFF, so signUp()
-// returns a live session and the customer lands signed in. If that setting
-// is turned back on, signUp() returns no session and this page falls back
-// to "check your inbox" instead of pretending they're signed in.
+// FR-5.1: registration with email and password (Supabase Auth), shown as
+// "Create an account". The storefront Supabase project runs with "Confirm
+// email" ON, so signUp() returns no session: the customer is told to check
+// their inbox, and the link lands on app/auth/confirm, which signs them in
+// and sends the welcome email. (With that setting off, signUp() returns a
+// live session and the customer lands signed in straight away.)
 //
 // name/phone go into user_metadata; sync_user.sql copies `name` into
 // public.users. Phone isn't a column there yet — it lives in metadata only.
@@ -91,10 +90,13 @@ function SignUpForm() {
       }
     >
       {checkInbox ? (
-        <p className="text-[15px] leading-relaxed text-ink-muted">
-          Check <span className="font-bold text-ink">{email}</span> for a confirmation link to finish creating your
-          account.
-        </p>
+        <div className="grid gap-3 text-[15px] leading-relaxed text-ink-muted">
+          <p>
+            We&apos;ve sent a link to <span className="font-bold text-ink">{email}</span>. Open it to confirm your email
+            and finish creating your account.
+          </p>
+          <p className="text-sm">It can take a minute or two to arrive. If you can&apos;t find it, check your spam folder.</p>
+        </div>
       ) : (
         <>
           <form onSubmit={handleSubmit} noValidate className="grid gap-4">
@@ -158,30 +160,9 @@ function SignUpForm() {
               {loading ? "Please wait…" : "Create account"}
             </button>
           </form>
-          <GoogleButton label="Sign up with Google" next={next} onError={setError} />
         </>
       )}
     </AuthShell>
-  );
-}
-
-/** Ticks each PASSWORD_RULES entry off as the customer types. */
-function PasswordChecklist({ password }: { password: string }) {
-  return (
-    <ul aria-label="Password requirements" className="-mt-2 grid gap-1 text-sm sm:grid-cols-2">
-      {PASSWORD_RULES.map((rule) => {
-        const met = rule.test(password);
-        return (
-          <li key={rule.label} className={`flex gap-2 ${met ? "text-ok" : "text-ink-muted"}`}>
-            <span aria-hidden className="w-3 font-bold">
-              {met ? "✓" : "•"}
-            </span>
-            {rule.label}
-            <span className="sr-only">{met ? " (done)" : " (not yet)"}</span>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 

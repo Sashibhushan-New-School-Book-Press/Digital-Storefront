@@ -67,8 +67,10 @@ Tests live in `testing/`; see `docs/testing.md`.
   - Prisma still talks to the shared storefront database.
   - Setup: `docs/setup/admin-auth-project.sh` and
     `packages/database/prisma/sql/sync_staff.sql`.
-- **Sign-in is email + password (or Google), with no second factor.** Staff
-  2FA was removed on purpose and is deferred, so don't re-add it unasked.
+- **Sign-in is email + password only, with no second factor.** Google
+  sign-in was removed on purpose (keep the provider off in the auth
+  project). Staff 2FA was removed on purpose and is deferred, so don't
+  re-add either unasked.
   - The password minimum is `STAFF_PASSWORD_MIN` (12) in `lib/passwords.ts`.
   - Changing a password re-checks the current one on the server.
 - **Production refuses to boot misconfigured.**
@@ -91,7 +93,11 @@ Tests live in `testing/`; see `docs/testing.md`.
   - It's served with `Referrer-Policy: no-referrer`.
   - New accounts start as `READER`.
 - **Role change** (`changeStaffRole` → `setStaffRole()`) and **Remove**
-  (`removeStaff`) both refuse to leave zero Owners.
+  (`removeStaff`) both refuse to leave zero Owners. Each emails the person
+  afterwards, best-effort (`sendStaffRoleChanged`, `sendStaffRemoved`). The
+  role names in that email and the picker are `STAFF_ROLE_LABEL`
+  (`schema.ts`). An invite sets no role, so a new joiner's first email is
+  "from Read-only to …".
 - **Cancel / Resend** a pending invite. Resend issues a fresh token.
 - The flow needs `AUTH_SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`,
   `EMAIL_FROM` and `NEXT_PUBLIC_ADMIN_URL`.
@@ -204,18 +210,24 @@ The page lists every placed order: paid online, or COD. Unpaid checkouts
 aren't shown. Each order shows its delivery type: Online, Offline or both.
 
 - **Moving the parcel.** `moveSalesOrder` (`ORDER_WRITE_ROLES`, so Support
-  can use it) goes Accept → Processing → Shipping → Out for delivery →
-  Delivered, or Deny → Cancelled.
+  can use it) goes Accept → Processing → Preparing for dispatch → Shipping
+  → Out for delivery → Delivered, or Deny → Cancelled.
   - Each move is a conditional update on the status the operator saw, so a
     double click can't skip a step.
+  - Every move emails the customer from `after()`, best-effort
+    (`sendOrderProgress`, or `sendOrderRefused` for Deny). "Accepted"
+    repeats the order (`toOrderSummary`); "Delivered" quotes the return
+    window.
+  - Preparing for dispatch is where the customer's "Cancel order" stops.
   - Shipping requires the courier and tracking number (`Order.carrier`,
-    `trackingNumber`). It then emails the customer with `sendOrderShipped`,
-    best-effort.
+    `trackingNumber`), which go in the email.
   - Delivered stamps `Order.deliveredAt`, which starts the return window.
 - **Deny** returns the printed copies to stock. It cancels the whole order
   only if nothing was delivered online, so a mixed order keeps its e-book.
-  Lines the customer already cancelled are left alone. Step order and
-  labels: `@repo/database/shipment`.
+  Lines the customer already cancelled are left alone. On an order paid
+  online it records the refund owed (`refusalRefundCents`) as a
+  `REFUSED_BY_PRESS` cancellation, shown as "Denied by staff" and under
+  "Refunds to send". Step order and labels: `@repo/database/shipment`.
 - **COD.** "Mark cash collected" (`markCashCollected`, rule in `cod.ts`)
   sets the Payment to CAPTURED, once, after the parcel has gone out. Nothing
   here marks an online order paid.
@@ -231,7 +243,8 @@ aren't shown. Each order shows its delivery type: Online, Offline or both.
   A return of only an undownloaded e-book completes on approval. Every move
   is conditional, `AuditLog`ged and emailed to the customer.
 - **Refunds.** "Refunds to send" sums what's owed.
-  - Staff refund by hand and record it with `markRefundSent`.
+  - Staff refund by hand and record it with `markRefundSent`, which emails
+    the customer (`sendRefundSent`).
   - A wholly cancelled order that's fully refunded becomes REFUNDED, along
     with its payment.
   - Filters: `?filter=approval|returns|refunds` (`filters.ts`).

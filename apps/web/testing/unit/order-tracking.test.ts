@@ -131,7 +131,9 @@ describe("orderStatusBadge", () => {
 describe("buildTrackingTimeline", () => {
   it("waits on staff confirmation, then walks the parcel's steps", () => {
     expect(current(order())).toBe("accepted");
-    expect(current(order({ shipmentStatus: "PROCESSING" }))).toBe("processing");
+    // Accepted: "Order confirmed" is reached, packing comes next.
+    expect(current(order({ shipmentStatus: "PROCESSING" }))).toBe("accepted");
+    expect(current(order({ shipmentStatus: "PREPARING" }))).toBe("preparing");
     expect(current(order({ shipmentStatus: "OUT_FOR_DELIVERY" }))).toBe("out_for_delivery");
   });
 
@@ -151,6 +153,7 @@ describe("buildTrackingTimeline", () => {
     const cancellation = {
       id: "c1",
       createdAt: "2026-10-25T05:00:00.000Z",
+      byStaff: false,
       reasonLabel: "I changed my mind",
       note: null,
       refundCents: 50_000,
@@ -163,6 +166,25 @@ describe("buildTrackingTimeline", () => {
     );
     expect(steps.at(-1)).toMatchObject({ key: "cancelled", state: "stopped", at: cancellation.createdAt });
     expect(steps.at(-1)!.description).toMatch(/^You cancelled this order\. ₹500 is being refunded/);
+  });
+
+  it("says when we refused it, and what its refund record owes back", () => {
+    const refusal = {
+      id: "r1",
+      createdAt: "2026-10-25T05:00:00.000Z",
+      byStaff: true,
+      reasonLabel: "We couldn't accept the order",
+      note: null,
+      refundCents: 50_000,
+      refundedAt: null,
+      itemIds: [],
+    };
+    const steps = buildTrackingTimeline(
+      order({ status: "CANCELLED", shipmentStatus: "CANCELLED", cancellations: [refusal] }),
+      "in 3-5 working days"
+    );
+    // Not mistaken for the customer's own cancellation.
+    expect(steps.at(-1)!.description).toMatch(/^We couldn't accept this order, so it was cancelled\. ₹500 is being refunded/);
   });
 
   it("carries on past delivery with the return's steps", () => {

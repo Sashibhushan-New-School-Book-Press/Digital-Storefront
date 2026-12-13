@@ -9,18 +9,21 @@ import { OrderDetailDialog } from "./order-detail-dialog";
  * The "My Orders" table plus its detail pop-up. Clicking anywhere on a row
  * opens the order; the "View details" button is the keyboard/screen-reader
  * route to the same thing, so the row's click handler is only a mouse
- * convenience.
+ * convenience. `initialOpenId` (My Orders' `?order=`, the link in every order
+ * email) opens that order's pop-up straight away.
  */
 export function OrdersTable({
   orders,
   justPlacedId,
+  initialOpenId,
   standardEta,
 }: {
   orders: OrderDetail[];
   justPlacedId?: string;
+  initialOpenId?: string;
   standardEta: string;
 }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpenId ?? null);
   const open = openId ? orders.find((order) => order.id === openId) : undefined;
   const justPlaced = justPlacedId ? orders.find((order) => order.id === justPlacedId) : undefined;
 

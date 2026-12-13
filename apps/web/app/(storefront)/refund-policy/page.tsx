@@ -22,14 +22,15 @@ export default async function RefundPolicyPage() {
     <PolicyPage
       href="/refund-policy"
       title="Refund & Cancellation Policy"
-      standfirst={`Cancel from your Orders page until your parcel is dispatched, and return printed items in unopened packaging within ${days} of delivery.`}
+      standfirst={`Cancel from your Orders page until we start packing your parcel, and return printed items in unopened packaging within ${days} of delivery.`}
       lastUpdated={d.lastUpdated}
     >
       <PolicySection title="Cancelling an order">
         <ul>
           <li>
-            <strong>Printed items</strong> — you can cancel any time before the order is dispatched, for a full refund
-            including delivery. Once it has been dispatched, use the return process below instead.
+            <strong>Printed items</strong> — you can cancel any time before we start packing the order for dispatch
+            (we email you when we do), for a full refund including delivery. After that, use the return process below
+            once it&apos;s delivered.
           </li>
           <li>
             <strong>E-books</strong> — you can cancel for a full refund as long as the e-book has not been downloaded.

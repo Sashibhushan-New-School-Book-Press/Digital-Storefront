@@ -1,16 +1,15 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
-import { after } from "next/server";
 import { z } from "zod";
 import { bookFormatLabel, isRefundDue, prisma, returnStock, type ReturnStatus } from "@repo/database";
 import { getCurrentStaff } from "@repo/auth/server";
 import { assertRole, ORDER_WRITE_ROLES } from "@repo/auth/roles";
-import { sendReturnUpdate, type ReturnUpdateStage } from "@repo/email";
+import { sendRefundSent, sendReturnUpdate, type ReturnUpdateStage } from "@repo/email";
 import { stockReturnedTags } from "@repo/cache/tags";
 import { revalidateStorefront } from "@/lib/storefront-cache";
 import { ORDER_STATS_TAG } from "@/lib/admin-cache";
-import { shippingEmail, storefrontOrdersUrl } from "./customer";
+import { customerEmailOf, emailAfterResponse } from "./customer";
 
 /**
  * Staff handling the customer cancellations and returns that come in from
@@ -150,33 +149,26 @@ export async function decideReturn(input: z.input<typeof decideSchema>): Promise
   });
 
   const { order } = orderReturn;
-  const customerEmail = order.user?.email ?? order.guestEmail ?? shippingEmail(order.shippingAddress);
+  const customerEmail = customerEmailOf(order);
   const stage: ReturnUpdateStage = to === "REJECTED" ? "rejected" : to === "APPROVED" ? "approved" : "completed";
   if (customerEmail) {
-    // After the response, best-effort, never retried — like every email here.
-    after(async () => {
-      try {
-        const { error } = await sendReturnUpdate({
-          to: customerEmail,
-          stage,
-          orderRef: `#${order.id.slice(-5)}`,
-          items: orderReturn.items.map((item) => {
-            const { orderItem } = item;
-            const title = orderItem.bookFormat
-              ? `${orderItem.product.title} (${bookFormatLabel(orderItem.bookFormat)})`
-              : orderItem.product.title;
-            return item.quantity > 1 ? `${title} × ${item.quantity}` : title;
-          }),
-          refundCents: orderReturn.refundCents,
-          cashOnDelivery: order.payment?.method === "COD",
-          staffNote: staffNote ?? (to === "COMPLETED" ? null : orderReturn.staffNote),
-          ordersUrl: storefrontOrdersUrl() ?? undefined,
-        });
-        if (error) console.error("[sales-orders] could not send the return email", error);
-      } catch (error) {
-        console.error("[sales-orders] could not send the return email", error);
-      }
-    });
+    emailAfterResponse("return", () =>
+      sendReturnUpdate({
+        to: customerEmail,
+        stage,
+        orderId: order.id,
+        items: orderReturn.items.map((item) => {
+          const { orderItem } = item;
+          const title = orderItem.bookFormat
+            ? `${orderItem.product.title} (${bookFormatLabel(orderItem.bookFormat)})`
+            : orderItem.product.title;
+          return item.quantity > 1 ? `${title} × ${item.quantity}` : title;
+        }),
+        refundCents: orderReturn.refundCents,
+        cashOnDelivery: order.payment?.method === "COD",
+        staffNote: staffNote ?? (to === "COMPLETED" ? null : orderReturn.staffNote),
+      })
+    );
   }
 
   revalidatePath("/supply/sales-orders");
@@ -191,9 +183,10 @@ export async function decideReturn(input: z.input<typeof decideSchema>): Promise
 const refundSchema = z.object({ kind: z.enum(["cancellation", "return"]), id: idSchema });
 
 /**
- * The refund for a customer's cancellation, or for a completed return, has
- * been sent by hand. When that settles an order the customer cancelled
- * outright, the order and its payment read as refunded too.
+ * The refund for a cancellation (the customer's own, or staff refusing the
+ * order), or for a completed return, has been sent by hand. When that
+ * settles a wholly cancelled order, the order and its payment read as
+ * refunded too. The customer is emailed that the money is on its way.
  */
 export async function markRefundSent(input: z.input<typeof refundSchema>): Promise<ReturnActionResult> {
   const staff = await getCurrentStaff();
@@ -258,6 +251,22 @@ export async function markRefundSent(input: z.input<typeof refundSchema>): Promi
       },
     },
   });
+
+  const recipient = await prisma.order.findUnique({
+    where: { id: record.orderId },
+    select: { guestEmail: true, shippingAddress: true, user: { select: { email: true } }, payment: { select: { method: true } } },
+  });
+  const customerEmail = recipient && customerEmailOf(recipient);
+  if (customerEmail) {
+    emailAfterResponse("refund-sent", () =>
+      sendRefundSent({
+        to: customerEmail,
+        orderId: record.orderId,
+        refundCents: record.refundCents,
+        cashOnDelivery: recipient.payment?.method === "COD",
+      })
+    );
+  }
 
   revalidatePath("/supply/sales-orders");
   revalidatePath("/");
