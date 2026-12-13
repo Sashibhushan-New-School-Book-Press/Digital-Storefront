@@ -6,9 +6,9 @@ import { useCheckoutStore } from "@/lib/checkout-store";
 
 /**
  * Ties the browser's cart (`lib/cart-store.ts`) to whoever is signed in.
- * `userId` comes from the root layout, which re-renders on sign-in and
- * sign-out (both `router.refresh()`), so this re-runs on every change of
- * account as well as on each full page load.
+ * `userId` comes from the root layout, which re-renders on sign-in
+ * (`router.refresh()`), so this re-runs on every change of account as well
+ * as on each full page load, sign-out's included.
  *
  * - Signed in: the account's saved cart replaces whatever this browser
  *   remembered for it — the account copy is the one other devices write to.

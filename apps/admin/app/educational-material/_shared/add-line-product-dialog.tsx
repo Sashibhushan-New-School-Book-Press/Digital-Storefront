@@ -31,14 +31,9 @@ export function AddLineProductDialog({ config, error }: { config: ProductLineCon
         Add new {config.noun}
       </button>
 
-      {/*
-        `fixed inset-0 m-auto h-fit` centres the modal on both axes: Tailwind's
-        Preflight resets `dialog { margin: 0 }`, which otherwise kills the UA
-        `margin: auto` that centres a :modal dialog and leaves it pinned top-left.
-      */}
       <dialog
         ref={dialogRef}
-        className="fixed inset-0 m-auto h-fit w-[min(48rem,calc(100vw-2rem))] max-h-[calc(100vh-4rem)] overflow-y-auto rounded-tile border border-line-strong bg-ground p-0 text-ink backdrop:bg-ink/40"
+        className="w-[min(48rem,calc(100vw-2rem))] max-h-[calc(100vh-4rem)] overflow-y-auto rounded-tile border border-line-strong bg-ground p-0 text-ink backdrop:bg-ink/40"
       >
         <div className="p-6">
           <h2 className="font-display text-lg font-bold tracking-[-0.01em] text-ink">{config.copy.newTitle}</h2>

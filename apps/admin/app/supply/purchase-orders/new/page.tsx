@@ -32,7 +32,7 @@ export default async function NewPurchaseOrderPage({ searchParams }: { searchPar
   );
 
   return (
-    <div>
+    <div className="max-w-4xl">
       <PageHeader
         title="New purchase order"
         description="Order more stock from a vendor."

@@ -6,7 +6,7 @@ export default async function NewTestimonialPage({ searchParams }: { searchParam
   const { error } = await searchParams;
 
   return (
-    <div>
+    <div className="max-w-2xl">
       <PageHeader title="Add a testimonial" backHref="/content/testimonials" backLabel="Testimonials" />
       <TestimonialForm action={createTestimonial} error={error} />
     </div>

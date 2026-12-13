@@ -200,6 +200,11 @@ Tests live in `testing/`; see `docs/testing.md`.
     states.
   - `components/form-controls.tsx`: pending-state submit buttons,
     confirm-before-delete.
+  - `components/confirm-dialog.tsx`: the centred yes/no pop-up,
+    `useConfirm()`. Use it instead of `window.confirm`.
+  - Layout: the shell centres each page, so a page sets only its width cap
+    (`max-w-*`) on its outer element. `globals.css` centres every modal
+    `<dialog>`, so dialogs need no positioning classes.
   - `components/image-field.tsx` and `components/sidebar-nav.tsx`.
   - Rules: plain-English labels with help text, long forms split into
     titled sections, colours only from the tokens in `tailwind-preset.css`.

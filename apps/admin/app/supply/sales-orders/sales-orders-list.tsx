@@ -11,6 +11,7 @@ import {
 } from "@repo/database/shipment";
 import { Search } from "lucide-react";
 import { cn } from "@repo/ui/utils";
+import { useConfirm } from "@/components/confirm-dialog";
 import { EmptyState, ErrorBanner, Field, Pill, Table, buttonClass, controlClass } from "@/components/ui";
 import { markCashCollected, moveSalesOrder } from "./actions";
 import { decideReturn, markRefundSent } from "./return-actions";
@@ -396,6 +397,7 @@ function StatusButtons({
   inDialog: boolean;
 }) {
   const [pending, startTransition] = useTransition();
+  const confirm = useConfirm();
 
   function run(move: "accept" | "deny" | "advance", tracking?: { carrier: string; trackingNumber: string }) {
     onError(undefined);
@@ -415,11 +417,12 @@ function StatusButtons({
         <button
           type="button"
           disabled={pending}
-          onClick={() => {
+          onClick={async () => {
+            const title = mixed ? `Deny the printed items in order ${order.ref}?` : `Deny order ${order.ref}?`;
             const message = mixed
-              ? `Deny the printed items in order ${order.ref}? They'll be cancelled and their copies put back in stock. The customer keeps their e-book and is emailed. If it was paid online, its refund is added to "Refunds to send".`
-              : `Deny order ${order.ref}? It will be cancelled, its copies put back in stock, and the customer emailed. If it was paid online, its refund is added to "Refunds to send".`;
-            if (window.confirm(message)) run("deny");
+              ? `They'll be cancelled and their copies put back in stock. The customer keeps their e-book and is emailed. If it was paid online, its refund is added to "Refunds to send".`
+              : `It will be cancelled, its copies put back in stock, and the customer emailed. If it was paid online, its refund is added to "Refunds to send".`;
+            if (await confirm(message, { title, confirmLabel: "Deny order" })) run("deny");
           }}
           className={buttonClass("danger", smallButton)}
         >
@@ -598,7 +601,7 @@ function SalesOrderDialog({
       onClose={onClose}
       onClick={(event) => event.target === event.currentTarget && dialogRef.current?.close()}
       aria-labelledby="sales-order-title"
-      className="fixed inset-0 m-auto h-fit max-h-[calc(100vh-2rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-tile border border-line-strong bg-ground p-0 text-ink backdrop:bg-ink/40"
+      className="max-h-[calc(100vh-2rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-tile border border-line-strong bg-ground p-0 text-ink backdrop:bg-ink/40"
     >
       <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line bg-ground px-6 py-5">
         <div>
@@ -817,17 +820,30 @@ function ReturnCard({
 }) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState("");
+  const confirm = useConfirm();
   const noteId = `return-note-${orderReturn.id}`;
 
-  function decide(decision: "approve" | "receive" | "reject") {
+  async function decide(decision: "approve" | "receive" | "reject") {
     if (decision === "reject" && message.trim().length < 3) {
       onError("Tell the customer why the return can't be accepted — write it in the message box first.");
       return;
     }
-    if (decision === "receive" && !window.confirm("Has the parcel come back with its packaging unopened? Its copies go back in stock and the refund becomes due.")) {
+    if (
+      decision === "receive" &&
+      !(await confirm("Has the parcel come back with its packaging unopened? Its copies go back in stock and the refund becomes due.", {
+        title: "Mark the return as received?",
+        confirmLabel: "Mark as received",
+      }))
+    ) {
       return;
     }
-    if (decision === "reject" && !window.confirm("Reject this return? The customer is emailed your message and keeps the items.")) {
+    if (
+      decision === "reject" &&
+      !(await confirm("The customer is emailed your message and keeps the items.", {
+        title: "Reject this return?",
+        confirmLabel: "Reject return",
+      }))
+    ) {
       return;
     }
     onError(undefined);
@@ -935,6 +951,7 @@ function RefundLine({
   onError: (message?: string) => void;
 }) {
   const [pending, startTransition] = useTransition();
+  const confirm = useConfirm();
   const amount = money.format(refundCents / 100);
 
   if (refundCents <= 0) {
@@ -963,8 +980,12 @@ function RefundLine({
       <button
         type="button"
         disabled={pending}
-        onClick={() => {
-          if (!window.confirm(`Have you sent the ${amount} refund? This only records it — it doesn't move any money.`)) return;
+        onClick={async () => {
+          const sent = await confirm("This only records it — it doesn't move any money.", {
+            title: `Have you sent the ${amount} refund?`,
+            confirmLabel: "Yes, it's sent",
+          });
+          if (!sent) return;
           onError(undefined);
           startTransition(async () => {
             const result = await markRefundSent({ kind, id });

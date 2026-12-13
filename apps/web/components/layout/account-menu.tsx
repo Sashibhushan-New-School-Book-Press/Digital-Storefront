@@ -1,7 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   CircleUserRound,
   Heart,
@@ -20,9 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
-import { createClient } from "@repo/auth/client";
-import { useCartStore } from "@/lib/cart-store";
-import { useCheckoutStore } from "@/lib/checkout-store";
+import { signOutAndReload } from "@/lib/sign-out";
 import { ICON_BUTTON_CLASS, ICON_LABEL_CLASS } from "./icon-button";
 
 export interface AccountMenuUser {
@@ -44,22 +41,14 @@ const ACCOUNT_LINKS = [
 // The header (a Server Component) fetches the user; this only owns the
 // dropdown and the sign-out call.
 export function AccountMenu({ user }: { user: AccountMenuUser | null }) {
-  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
 
   function handleSignOut() {
-    startTransition(async () => {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-      // The account's cart and delivery details stay with the account, not
-      // this browser (CartSync does the same on the refresh; this is just sooner).
-      useCartStore.getState().replace([], null);
-      useCheckoutStore.getState().clear();
-      setOpen(false);
-      router.refresh();
-      router.push("/");
-    });
+    setOpen(false);
+    // Ends in a full page load of the homepage, which clears what the
+    // browser cached for the account (lib/sign-out.ts).
+    startTransition(() => signOutAndReload("/"));
   }
 
   return (

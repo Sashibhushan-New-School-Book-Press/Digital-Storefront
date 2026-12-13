@@ -6,7 +6,7 @@ export default async function NewVendorPage({ searchParams }: { searchParams: Pr
   const { error } = await searchParams;
 
   return (
-    <div>
+    <div className="max-w-3xl">
       <PageHeader
         title="Add a vendor"
         description="Fill in what you know — you can come back and change any of it later."

@@ -48,6 +48,10 @@ Tests live in `testing/`; see `docs/testing.md`.
     That page needs the session the link created.
   - Both templates must be pasted into the project by hand; with
     Supabase's default templates the links skip `auth/confirm`.
+  - Every sign-out goes through `signOutAndReload()` (`lib/sign-out.ts`).
+    It empties the cart and checkout stores, then does a full page load,
+    which drops Next's router cache and every other in-memory cache. A
+    `router.refresh()` would leave account pages a Back press away.
 - **Account pages read real data only.** Nothing under `app/(account)`
   uses sample data or `withFallback`.
 

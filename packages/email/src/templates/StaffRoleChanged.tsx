@@ -14,11 +14,11 @@ interface StaffRoleChangedProps {
 export function StaffRoleChanged({ name, fromRole, toRole, signInUrl }: StaffRoleChangedProps) {
   return (
     <EmailLayout preview={`Your role has been changed to ${toRole}.`} heading="Your admin role has changed" audience="staff">
-      {name && <P>Hello {name},</P>}
-      <P>
+      {name && <P audience="staff">Hello {name},</P>}
+      <P audience="staff">
         Update from the {BRAND} admin. Your role has been changed from {fromRole} to {toRole}.
       </P>
-      {signInUrl && <CTA href={signInUrl}>Sign in to the admin</CTA>}
+      {signInUrl && <CTA href={signInUrl} audience="staff">Sign in to the admin</CTA>}
     </EmailLayout>
   );
 }

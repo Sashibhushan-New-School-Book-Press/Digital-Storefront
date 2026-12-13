@@ -1,5 +1,8 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
+import { cn } from "@repo/ui/utils";
 import { Callout, CheckList, Wrap } from "@/components/primitives";
 import { PASSWORD_RULES } from "@/lib/auth-schemas";
 
@@ -78,6 +81,10 @@ export function friendlyAuthError(error: { message: string; status?: number; cod
   return "That email and password don't match. Please try again.";
 }
 
+/**
+ * A labelled input with its validation message. `type="password"` adds an
+ * eye button that shows or hides what was typed; it starts hidden.
+ */
 export function Field({
   id,
   label,
@@ -103,28 +110,75 @@ export function Field({
   error?: string;
 }) {
   const errorId = `${id}-error`;
+  const isPassword = type === "password";
+  const [revealed, setRevealed] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Hidden again whenever the form is sent, so the browser never sees the
+  // password in a plain text box and keeps it in its form history.
+  useEffect(() => {
+    const form = inputRef.current?.form;
+    if (!isPassword || !form) return;
+    const hide = () => setRevealed(false);
+    form.addEventListener("submit", hide);
+    return () => form.removeEventListener("submit", hide);
+  }, [isPassword]);
+
+  const input = (
+    <input
+      ref={inputRef}
+      id={id}
+      name={id}
+      type={isPassword && revealed ? "text" : type}
+      required
+      autoComplete={autoComplete}
+      minLength={minLength}
+      maxLength={maxLength}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={placeholder}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? errorId : undefined}
+      className={cn(
+        "h-12 w-full rounded-btn border-2 bg-ground px-3.5 text-[15px] focus:border-ink focus:outline-none",
+        error ? "border-sale" : "border-line-strong",
+        // Room for the eye, and Edge's own reveal button hidden so there aren't two.
+        isPassword && "pr-12 [&::-ms-reveal]:hidden"
+      )}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-[7px]">
       <label htmlFor={id} className="caps text-ink-muted">
         {label}
       </label>
-      <input
-        id={id}
-        name={id}
-        type={type}
-        required
-        autoComplete={autoComplete}
-        minLength={minLength}
-        maxLength={maxLength}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        className={`h-12 rounded-btn border-2 bg-ground px-3.5 text-[15px] focus:border-ink focus:outline-none ${
-          error ? "border-sale" : "border-line-strong"
-        }`}
-      />
+      {isPassword ? (
+        <div className="relative">
+          {input}
+          {/* The name is fixed and aria-pressed carries the state, which screen
+              readers announce on every press. The name is text, not
+              aria-label, so getByLabel("Password") still finds only the input. */}
+          <button
+            type="button"
+            aria-controls={id}
+            aria-pressed={revealed}
+            onClick={() => setRevealed((shown) => !shown)}
+            // A mouse click leaves the caret in the input; Tab still reaches it.
+            onMouseDown={(event) => event.preventDefault()}
+            className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-btn text-ink-muted transition-colors hover:text-ink"
+          >
+            {revealed ? (
+              <EyeOff aria-hidden className="h-5 w-5" strokeWidth={1.9} />
+            ) : (
+              <Eye aria-hidden className="h-5 w-5" strokeWidth={1.9} />
+            )}
+            <span className="sr-only">Show password</span>
+          </button>
+        </div>
+      ) : (
+        input
+      )}
       {error && (
         <p id={errorId} className="text-sm font-bold text-sale">
           {error}

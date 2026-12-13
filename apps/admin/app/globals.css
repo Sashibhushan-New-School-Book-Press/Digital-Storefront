@@ -142,6 +142,17 @@
   --shadow-book: 0 10px 24px rgba(0, 0, 0, 0.5);
 }
 
+/* Every pop-up opens in the middle of the screen. A modal <dialog> is
+   centred by the browser's own `margin: auto`, and Preflight's
+   `* { margin: 0 }` would otherwise pin it to the top-left corner. Fixing
+   it here covers every dialog, including ones added later, so no dialog
+   needs its own centring classes. */
+@layer base {
+  dialog:modal {
+    margin: auto;
+  }
+}
+
 /* Custom scrollbar, everywhere: a bare vertical line rather than the OS
    chrome — no track, no buttons, a fixed 100px thumb in --color-ink so it
    reads as ink at any scroll position rather than shrinking with content

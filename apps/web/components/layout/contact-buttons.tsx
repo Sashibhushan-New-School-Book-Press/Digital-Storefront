@@ -1,5 +1,9 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
 import { Mail } from "lucide-react";
 import { cn } from "@repo/ui/utils";
+import { isMobileDevice, type DeviceLinks } from "@/lib/contact";
 
 // A 36px circle (9px padding + 16px icon + 1px borders) that widens to a
 // labelled pill on hover. `hover:` only fires on devices with a real pointer
@@ -12,33 +16,64 @@ const BUTTON_CLASS =
 const LABEL_CLASS =
   "max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,margin,opacity] duration-200 ease-out motion-reduce:transition-none max-sm:hidden sm:group-hover:ml-1.5 sm:group-hover:max-w-32 sm:group-hover:opacity-100 sm:group-focus-visible:ml-1.5 sm:group-focus-visible:max-w-32 sm:group-focus-visible:opacity-100";
 
+const noopSubscribe = () => () => {};
+
 /**
- * The floating "WhatsApp us" / "Email us" pair in the bottom-right corner,
- * on every page. Plain links, so no client JS: each button renders only when
- * its href could be built (see `lib/contact.ts`), and the whole stack
- * disappears when neither can. The label is visual only; `aria-label` names
- * the link whether or not it's showing.
+ * The floating "Email us" / "WhatsApp us" pair in the bottom-right corner,
+ * on every page. Each button renders only when its links could be built (see
+ * `lib/contact.ts`), and the whole stack disappears when neither can. The
+ * label is visual only; `aria-label` names the link whether or not it's
+ * showing.
+ *
+ * Each button has a phone/tablet link and a desktop link. The server picks
+ * one from the request headers (`mobileGuess`) so the first HTML is already
+ * right; in the browser `isMobileDevice` re-checks, which only changes the
+ * answer on an iPad (it sends a Mac User-Agent). useSyncExternalStore renders
+ * the server's guess while hydrating, then the browser's answer, without a
+ * hydration mismatch.
  */
-export function ContactButtons({ whatsAppHref, emailHref }: { whatsAppHref: string | null; emailHref: string | null }) {
-  if (!whatsAppHref && !emailHref) return null;
+export function ContactButtons({
+  whatsApp,
+  email,
+  mobileGuess,
+}: {
+  whatsApp: DeviceLinks | null;
+  email: DeviceLinks | null;
+  mobileGuess: boolean;
+}) {
+  const mobile = useSyncExternalStore(
+    noopSubscribe,
+    () => isMobileDevice(navigator.userAgent, navigator.maxTouchPoints),
+    () => mobileGuess,
+  );
+
+  if (!whatsApp && !email) return null;
 
   return (
     <div className="pointer-events-none fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2 print:hidden">
-      {emailHref && (
+      {email && (
         <a
-          href={emailHref}
-          aria-label="Email us"
+          // Phone/tablet: the default mail app's compose screen. Desktop:
+          // Gmail's compose screen in a new tab, "To" filled in.
+          href={mobile ? email.mobile : email.desktop}
+          target={mobile ? undefined : "_blank"}
+          rel={mobile ? undefined : "noopener noreferrer"}
+          aria-label={mobile ? "Email us" : "Email us (opens Gmail in a new tab)"}
           className={cn(BUTTON_CLASS, "border-brand bg-ground text-brand hover:bg-tile")}
         >
           <Mail aria-hidden className="size-4 shrink-0" />
           <span className={LABEL_CLASS}>Email us</span>
         </a>
       )}
-      {whatsAppHref && (
+      {whatsApp && (
         <a
-          href={whatsAppHref}
-          target="_blank"
-          rel="noopener noreferrer"
+          // Phone/tablet: wa.me opens the app straight to the chat. Desktop:
+          // whatsapp:// makes the browser ask "Open WhatsApp?". A new tab
+          // would leave a blank one behind for the app link, so only wa.me
+          // gets one.
+          href={mobile ? whatsApp.mobile : whatsApp.desktop}
+          target={mobile ? "_blank" : undefined}
+          rel={mobile ? "noopener noreferrer" : undefined}
           aria-label="WhatsApp us (opens WhatsApp)"
           // WhatsApp's brand green, fixed in both themes. White on #25D366 is
           // only 1.98:1 (fails WCAG AA), so the label is a deep WhatsApp-family

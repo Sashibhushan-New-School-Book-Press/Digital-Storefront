@@ -8,10 +8,10 @@ import { ErrorBanner, buttonClass } from "./ui";
  * The red-outlined "Delete" button on an inventory list row, and the
  * centred confirm pop-up it opens (blurred page behind it).
  *
- * Unlike `ConfirmButton`'s `window.confirm`, this is a real dialog so it
- * can say plainly that the delete is permanent and, when the server
- * refuses (an item that's been ordered can't go), show why without
- * leaving the page. `onConfirm` is a bound Server Action returning
+ * Unlike `ConfirmButton`'s plain yes/no pop-up (`confirm-dialog.tsx`), this
+ * one stays open while the delete runs, so it can say plainly that the
+ * delete is permanent and, when the server refuses (an item that's been
+ * ordered can't go), show why without leaving the page. `onConfirm` is a bound Server Action returning
  * `{ error }` on refusal; on success the action revalidates the list and
  * this row disappears with it.
  */
@@ -51,13 +51,12 @@ export function DeleteItemButton({
         Delete
       </button>
 
-      {/* Centred the same way as AddBookDialog — see the note there on Preflight's `dialog { margin: 0 }`. */}
       <dialog
         ref={dialogRef}
         onCancel={(event) => {
           if (pending) event.preventDefault();
         }}
-        className="fixed inset-0 m-auto h-fit w-[min(28rem,calc(100vw-2rem))] rounded-tile border border-line-strong bg-ground p-0 text-left text-ink backdrop:bg-ink/30 backdrop:backdrop-blur-sm"
+        className="w-[min(28rem,calc(100vw-2rem))] rounded-tile border border-line-strong bg-ground p-0 text-left text-ink backdrop:bg-ink/30 backdrop:backdrop-blur-sm"
       >
         <div className="p-6">
           <div className="flex h-11 w-11 items-center justify-center rounded-full border border-danger text-danger">

@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@repo/auth/client";
 import { buttonClass } from "@/components/primitives";
 import { Field, PasswordChecklist } from "@/components/auth/auth-parts";
+import { signOutAndReload } from "@/lib/sign-out";
 import {
   type FieldErrors,
   type ResetPasswordValues,
@@ -18,7 +18,6 @@ import {
  * them to sign in with the new one.
  */
 export function ResetPasswordForm() {
-  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors<ResetPasswordValues>>({});
@@ -53,9 +52,7 @@ export function ResetPasswordForm() {
       return;
     }
 
-    await supabase.auth.signOut({ scope: "global" });
-    router.push("/sign-in?notice=password-updated");
-    router.refresh();
+    await signOutAndReload("/sign-in?notice=password-updated", "global");
   }
 
   return (

@@ -45,8 +45,17 @@ test.describe("@a11y", () => {
     await page.keyboard.type("reader@example.test");
     await page.keyboard.press("Tab");
     await page.keyboard.type("x");
-    await page.keyboard.press("Tab");
 
+    // The eye button comes straight after the password, then the
+    // forgotten-password link, then the submit button.
+    await page.keyboard.press("Tab");
+    await test.expect(page.getByRole("button", { name: "Show password" })).toBeFocused();
+    await page.keyboard.press("Space");
+    await test.expect(page.getByLabel("Password")).toHaveAttribute("type", "text");
+
+    await page.keyboard.press("Tab");
+    await test.expect(page.getByRole("link", { name: "Forgot your password?" })).toBeFocused();
+    await page.keyboard.press("Tab");
     await test.expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeFocused();
   });
 });

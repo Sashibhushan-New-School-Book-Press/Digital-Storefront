@@ -19,7 +19,7 @@ export default async function EditFaqPage({
   if (!faq) notFound();
 
   return (
-    <div>
+    <div className="max-w-2xl">
       <PageHeader title="Edit question" backHref="/content/faqs" backLabel="Questions & answers" />
       <FaqForm action={updateFaq.bind(null, faq.id)} faq={faq} error={error} />
     </div>
