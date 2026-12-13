@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Mono, Manrope, Space_Grotesk } from "next/font/google";
 import { getCurrentStaff } from "@repo/auth/server";
 import { AppShell } from "@/components/app-shell";
+import { ConfirmProvider } from "@/components/confirm-dialog";
 import { getChromeMenu, getChromeSiteName } from "@/lib/admin-cache";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
@@ -54,14 +55,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <body className="min-h-screen bg-page font-sans text-ink antialiased">
         <ThemeProvider nonce={nonce}>
-          <AppShell
-            siteName={siteName}
-            userName={user?.name ?? user?.email ?? null}
-            userRole={user?.role ?? null}
-            menuCategories={menuCategories}
-          >
-            {children}
-          </AppShell>
+          <ConfirmProvider>
+            <AppShell
+              siteName={siteName}
+              userName={user?.name ?? user?.email ?? null}
+              userRole={user?.role ?? null}
+              menuCategories={menuCategories}
+            >
+              {children}
+            </AppShell>
+          </ConfirmProvider>
         </ThemeProvider>
       </body>
     </html>

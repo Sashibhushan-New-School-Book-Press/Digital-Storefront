@@ -6,7 +6,7 @@ export default async function NewFaqPage({ searchParams }: { searchParams: Promi
   const { error } = await searchParams;
 
   return (
-    <div>
+    <div className="max-w-2xl">
       <PageHeader title="Add a question" backHref="/content/faqs" backLabel="Questions & answers" />
       <FaqForm action={createFaq} error={error} />
     </div>

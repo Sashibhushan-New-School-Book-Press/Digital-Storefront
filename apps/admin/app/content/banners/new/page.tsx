@@ -6,7 +6,7 @@ export default async function NewBannerPage({ searchParams }: { searchParams: Pr
   const { error } = await searchParams;
 
   return (
-    <div>
+    <div className="max-w-3xl">
       <PageHeader title="Add a banner" backHref="/content/banners" backLabel="Homepage hero" />
       <BannerForm action={createBanner} error={error} />
     </div>

@@ -19,7 +19,7 @@ export default async function EditBannerPage({
   if (!banner) notFound();
 
   return (
-    <div>
+    <div className="max-w-3xl">
       <PageHeader title="Edit banner" backHref="/content/banners" backLabel="Homepage hero" />
       <BannerForm action={updateBanner.bind(null, banner.id)} banner={banner} error={error} />
     </div>

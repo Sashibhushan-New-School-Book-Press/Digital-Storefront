@@ -25,7 +25,7 @@ export default async function EditVendorPage({
   if (!vendor) notFound();
 
   return (
-    <div>
+    <div className="max-w-3xl">
       <PageHeader
         title={vendor.name}
         backHref="/supply/vendors"

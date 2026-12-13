@@ -19,7 +19,7 @@ export default async function EditNavLinkPage({
   if (!link) notFound();
 
   return (
-    <div>
+    <div className="max-w-2xl">
       <PageHeader title="Edit menu link" backHref="/settings/navigation" backLabel="Menu links" />
       <NavLinkForm action={updateNavLink.bind(null, link.id)} link={link} error={error} />
     </div>

@@ -7,7 +7,7 @@
  */
 export default function Loading() {
   return (
-    <div role="status" aria-label="Loading" className="motion-safe:animate-pulse">
+    <div role="status" aria-label="Loading" className="max-w-6xl motion-safe:animate-pulse">
       <div className="mb-8">
         <div className="h-8 w-64 max-w-full rounded-lg bg-tile" />
         <div className="mt-3 h-4 w-96 max-w-full rounded bg-tile" />

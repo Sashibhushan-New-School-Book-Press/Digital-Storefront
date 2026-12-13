@@ -24,7 +24,7 @@ export default async function EditTeachingLearningMaterialPage({
   if (!product || product.productLine !== config.productLine) notFound();
 
   return (
-    <div>
+    <div className="max-w-3xl">
       <PageHeader
         title={product.title}
         description={product.author}

@@ -6,7 +6,7 @@ export default async function NewNavLinkPage({ searchParams }: { searchParams: P
   const { error } = await searchParams;
 
   return (
-    <div>
+    <div className="max-w-2xl">
       <PageHeader title="Add a menu link" backHref="/settings/navigation" backLabel="Menu links" />
       <NavLinkForm action={createNavLink} error={error} />
     </div>

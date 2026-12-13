@@ -88,7 +88,10 @@ export function AppShell({
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-tile border border-line-strong bg-ground shadow-tile">
           <Topbar userName={userName} userRole={userRole} />
-          <main className="flex-1 overflow-y-auto px-5 pb-16 pt-2 sm:px-7 lg:px-9">{children}</main>
+          {/* `*:mx-auto` centres each page in the panel: a page sets its own
+              width cap (`max-w-4xl`, `max-w-6xl`, …) on its outer element,
+              and this puts the leftover space evenly on both sides. */}
+          <main className="flex-1 overflow-y-auto px-5 pb-16 pt-2 *:mx-auto sm:px-7 lg:px-9">{children}</main>
         </div>
       </div>
     </div>

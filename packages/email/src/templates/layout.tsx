@@ -19,18 +19,42 @@ import { BRAND, logoUrl, rupees, storeLink } from "../brand";
 
 /**
  * The frame every email shares: the logo, a white card with the heading and
- * body, and a footer. Colours are the storefront's (`tailwind-preset.css`):
- * brand blue, ink navy, the pale page.
+ * body, and a footer. The logo keeps its own colours in every email; the
+ * rest follows who the email is for.
  */
 
-export const color = {
+type Palette = Record<"brand" | "ink" | "muted" | "page" | "line" | "tile", string>;
+
+/** Customer emails: the storefront's colours (`tailwind-preset.css`): brand blue, ink navy, the pale page. */
+export const color: Palette = {
   brand: "#007ACC",
   ink: "#1D1C5E",
   muted: "#55577A",
   page: "#F4F7FB",
   line: "#DDE3EC",
   tile: "#EEF2F8",
-} as const;
+};
+
+/**
+ * Staff emails (the admin's invite, role change and removal): black and
+ * white only, like the back office itself (apps/admin/app/globals.css). The
+ * page is white so the logo's white background sits flush.
+ */
+export const staffColor: Palette = {
+  brand: "#000000",
+  ink: "#000000",
+  muted: "#6B6B6B",
+  page: "#FFFFFF",
+  line: "#BDBDBD",
+  tile: "#F2F2F2",
+};
+
+/** Who an email is for, which picks its colours. Staff emails come from the admin. */
+export type Audience = "customer" | "staff";
+
+function paletteFor(audience: Audience): Palette {
+  return audience === "staff" ? staffColor : color;
+}
 
 const font = "'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
@@ -43,42 +67,43 @@ export function EmailLayout({
   /** The line mail clients show next to the subject. */
   preview: string;
   heading: string;
-  /** Staff emails come from the admin and don't point at the storefront's contact page. */
-  audience?: "customer" | "staff";
+  /** Staff emails come from the admin: black and white, and no link to the storefront's contact page. */
+  audience?: Audience;
   children: ReactNode;
 }) {
   const logo = logoUrl();
+  const c = paletteFor(audience);
   return (
     <Html lang="en">
       <Head />
       <Preview>{preview}</Preview>
-      <Body style={{ margin: 0, padding: "24px 12px", backgroundColor: color.page, fontFamily: font, color: color.ink }}>
+      <Body style={{ margin: 0, padding: "24px 12px", backgroundColor: c.page, fontFamily: font, color: c.ink }}>
         <Container style={{ maxWidth: "600px", margin: "0 auto" }}>
           <Section style={{ padding: "8px 8px 20px" }}>
             {logo ? (
               <Img src={logo} alt={BRAND} width="300" height="27" style={{ display: "block", border: 0 }} />
             ) : (
-              <Text style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: color.ink }}>{BRAND}</Text>
+              <Text style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: c.ink }}>{BRAND}</Text>
             )}
           </Section>
 
-          <Section style={{ backgroundColor: "#FFFFFF", borderRadius: "16px", padding: "32px 28px", border: `1px solid ${color.line}` }}>
-            <Heading as="h1" style={{ margin: "0 0 16px", fontSize: "24px", lineHeight: "1.25", fontWeight: 700, color: color.ink }}>
+          <Section style={{ backgroundColor: "#FFFFFF", borderRadius: "16px", padding: "32px 28px", border: `1px solid ${c.line}` }}>
+            <Heading as="h1" style={{ margin: "0 0 16px", fontSize: "24px", lineHeight: "1.25", fontWeight: 700, color: c.ink }}>
               {heading}
             </Heading>
             {children}
           </Section>
 
           <Section style={{ padding: "20px 8px 0" }}>
-            <Text style={{ margin: 0, fontSize: "12px", lineHeight: "1.6", color: color.muted }}>
+            <Text style={{ margin: 0, fontSize: "12px", lineHeight: "1.6", color: c.muted }}>
               {audience === "staff"
                 ? `This is an automated email from the ${BRAND} admin. Please don't reply to it.`
                 : `This is an automated email from ${BRAND}. Please don't reply to it.`}
             </Text>
             {audience === "customer" && (
-              <Text style={{ margin: "4px 0 0", fontSize: "12px", lineHeight: "1.6", color: color.muted }}>
+              <Text style={{ margin: "4px 0 0", fontSize: "12px", lineHeight: "1.6", color: c.muted }}>
                 Need help?{" "}
-                <Link href={storeLink("/contact")} style={{ color: color.brand }}>
+                <Link href={storeLink("/contact")} style={{ color: c.brand }}>
                   Contact us
                 </Link>
               </Text>
@@ -90,17 +115,37 @@ export function EmailLayout({
   );
 }
 
-/** A paragraph of body copy. `muted` for side notes. */
-export function P({ children, muted = false }: { children: ReactNode; muted?: boolean }) {
+/** A paragraph of body copy. `muted` for side notes. Pass the layout's `audience`. */
+export function P({
+  children,
+  muted = false,
+  audience = "customer",
+}: {
+  children: ReactNode;
+  muted?: boolean;
+  audience?: Audience;
+}) {
+  const c = paletteFor(audience);
   return (
-    <Text style={{ margin: "0 0 14px", fontSize: muted ? "14px" : "16px", lineHeight: "1.6", color: muted ? color.muted : color.ink }}>
+    <Text style={{ margin: "0 0 14px", fontSize: muted ? "14px" : "16px", lineHeight: "1.6", color: muted ? c.muted : c.ink }}>
       {children}
     </Text>
   );
 }
 
-/** The main button. `secondary` for a second, lesser action. */
-export function CTA({ href, children, secondary = false }: { href: string; children: ReactNode; secondary?: boolean }) {
+/** The main button. `secondary` for a second, lesser action. Pass the layout's `audience`. */
+export function CTA({
+  href,
+  children,
+  secondary = false,
+  audience = "customer",
+}: {
+  href: string;
+  children: ReactNode;
+  secondary?: boolean;
+  audience?: Audience;
+}) {
+  const c = paletteFor(audience);
   return (
     <Section style={{ margin: "4px 0 18px" }}>
       <Button
@@ -112,9 +157,9 @@ export function CTA({ href, children, secondary = false }: { href: string; child
           fontSize: "15px",
           fontWeight: 700,
           textDecoration: "none",
-          backgroundColor: secondary ? "#FFFFFF" : color.brand,
-          color: secondary ? color.brand : "#FFFFFF",
-          border: `2px solid ${color.brand}`,
+          backgroundColor: secondary ? "#FFFFFF" : c.brand,
+          color: secondary ? c.brand : "#FFFFFF",
+          border: `2px solid ${c.brand}`,
         }}
       >
         {children}

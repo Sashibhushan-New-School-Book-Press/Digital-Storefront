@@ -2,6 +2,7 @@
 
 import { useFormStatus } from "react-dom";
 import { cn } from "@repo/ui/utils";
+import { useConfirm } from "./confirm-dialog";
 import { buttonClass } from "./ui";
 
 /**
@@ -32,9 +33,11 @@ export function SaveButton({
 }
 
 /**
- * A submit button that asks first. Used for deletes, which are the only
- * irreversible thing in the back office — everything else is a field edit
- * or a hide/show toggle.
+ * A submit button that asks first, in the centred confirm pop-up
+ * (`confirm-dialog.tsx`). Used for deletes, which are the only irreversible
+ * thing in the back office — everything else is a field edit or a
+ * hide/show toggle. A string `children` ("Delete", "Remove") doubles as the
+ * pop-up's yes button.
  */
 export function ConfirmButton({
   children,
@@ -48,12 +51,19 @@ export function ConfirmButton({
   pendingLabel?: string;
 }) {
   const { pending } = useFormStatus();
+  const confirm = useConfirm();
   return (
     <button
       type="submit"
       disabled={pending}
-      onClick={(event) => {
-        if (!window.confirm(message)) event.preventDefault();
+      onClick={async (event) => {
+        // Hold the submit until the answer comes back, then send the form
+        // ourselves. `requestSubmit` doesn't click the button again, so
+        // this doesn't ask twice.
+        event.preventDefault();
+        const button = event.currentTarget;
+        const confirmLabel = typeof children === "string" ? children : undefined;
+        if (await confirm(message, { confirmLabel })) button.form?.requestSubmit(button);
       }}
       className={cn(
         // Always underlined, not just on hover — with no red left to lean

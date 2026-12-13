@@ -23,7 +23,7 @@ export default async function EditProductPage({
   });
 
   return (
-    <div>
+    <div className="max-w-3xl">
       <PageHeader
         title={product.title}
         description={product.author}

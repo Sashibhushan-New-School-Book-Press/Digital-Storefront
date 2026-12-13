@@ -19,7 +19,7 @@ export default async function EditTestimonialPage({
   if (!testimonial) notFound();
 
   return (
-    <div>
+    <div className="max-w-2xl">
       <PageHeader title="Edit testimonial" backHref="/content/testimonials" backLabel="Testimonials" />
       <TestimonialForm action={updateTestimonial.bind(null, testimonial.id)} testimonial={testimonial} error={error} />
     </div>
