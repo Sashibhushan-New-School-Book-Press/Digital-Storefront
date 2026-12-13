@@ -66,6 +66,11 @@ export const signInSchema = z.object({
   password: z.string().min(1, "Please enter your password."),
 });
 
+const newPassword = z.string().superRefine((password, ctx) => {
+  const failed = PASSWORD_RULES.find((rule) => !rule.test(password));
+  if (failed) ctx.addIssue({ code: "custom", message: failed.message });
+});
+
 export const signUpSchema = z
   .object({
     name: z
@@ -75,10 +80,7 @@ export const signUpSchema = z
       .max(NAME_MAX_LENGTH, `Keep your name under ${NAME_MAX_LENGTH} characters.`),
     email,
     phone: z.string().trim().regex(PHONE_PATTERN, "Please enter a valid phone number."),
-    password: z.string().superRefine((password, ctx) => {
-      const failed = PASSWORD_RULES.find((rule) => !rule.test(password));
-      if (failed) ctx.addIssue({ code: "custom", message: failed.message });
-    }),
+    password: newPassword,
     confirmPassword: z.string(),
   })
   .refine((values) => values.password === values.confirmPassword, {
@@ -86,8 +88,21 @@ export const signUpSchema = z
     path: ["confirmPassword"],
   });
 
+/** app/forgot-password: just the address to send the reset link to. */
+export const forgotPasswordSchema = z.object({ email });
+
+/** app/reset-password: a new password under the same policy as sign-up. */
+export const resetPasswordSchema = z
+  .object({ password: newPassword, confirmPassword: z.string() })
+  .refine((values) => values.password === values.confirmPassword, {
+    message: "The two passwords don't match.",
+    path: ["confirmPassword"],
+  });
+
 export type SignInValues = z.input<typeof signInSchema>;
 export type SignUpValues = z.input<typeof signUpSchema>;
+export type ForgotPasswordValues = z.input<typeof forgotPasswordSchema>;
+export type ResetPasswordValues = z.input<typeof resetPasswordSchema>;
 
 export type FieldErrors<T> =Partial<Record<keyof T & string, string>>;
 

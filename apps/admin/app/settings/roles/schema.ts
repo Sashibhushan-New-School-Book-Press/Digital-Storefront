@@ -11,6 +11,15 @@ export const inviteStaffSchema = z.object({
 });
 
 export const STAFF_ROLES = ["READER", "SUPPORT", "EDITOR", "OWNER"] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+/** The names staff see for each role: in the role picker and in the role-change email. */
+export const STAFF_ROLE_LABEL: Record<StaffRole, string> = {
+  READER: "Read-only",
+  SUPPORT: "Support",
+  EDITOR: "Editor",
+  OWNER: "Owner",
+};
 
 export const changeRoleSchema = z.object({
   userId: z.uuid("Unknown staff member"),

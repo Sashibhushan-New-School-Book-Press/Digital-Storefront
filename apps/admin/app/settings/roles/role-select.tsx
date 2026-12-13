@@ -3,14 +3,7 @@
 import { useFormStatus } from "react-dom";
 import { controlClass } from "@/components/ui";
 import { changeStaffRole } from "./actions";
-import { STAFF_ROLES } from "./schema";
-
-const ROLE_LABEL: Record<(typeof STAFF_ROLES)[number], string> = {
-  READER: "Read-only",
-  SUPPORT: "Support",
-  EDITOR: "Editor",
-  OWNER: "Owner",
-};
+import { STAFF_ROLE_LABEL, STAFF_ROLES } from "./schema";
 
 function Inner({ currentRole }: { currentRole: string }) {
   const { pending } = useFormStatus();
@@ -28,7 +21,7 @@ function Inner({ currentRole }: { currentRole: string }) {
     >
       {STAFF_ROLES.map((role) => (
         <option key={role} value={role}>
-          {ROLE_LABEL[role]}
+          {STAFF_ROLE_LABEL[role]}
         </option>
       ))}
     </select>

@@ -20,12 +20,12 @@ test.describe("@sanity", () => {
     await expect(page).toHaveURL(/\/sign-in\?next=%2Feducational-material%2Fbooks$/);
   });
 
-  test("the sign-in form offers email, password and Google", async ({ page }) => {
+  test("the sign-in form offers email and password only", async ({ page }) => {
     await page.goto("/sign-in");
 
     await expect(page.getByLabel("Email")).toBeVisible();
     await expect(page.getByLabel("Password")).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Google/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
   });
 });

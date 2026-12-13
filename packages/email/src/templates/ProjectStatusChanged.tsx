@@ -1,20 +1,12 @@
-import { Html, Head, Body, Container, Heading, Text } from "@react-email/components";
+import { storeLink } from "../brand";
+import { CTA, EmailLayout, P } from "./layout";
 
-interface ProjectStatusChangedProps {
-  bookTitle: string;
-  status: string;
-}
-
-export function ProjectStatusChanged({ bookTitle, status }: ProjectStatusChangedProps) {
+/** A self-publishing project moved on. Nothing sends this yet: the wizard isn't built. */
+export function ProjectStatusChanged({ bookTitle, status }: { bookTitle: string; status: string }) {
   return (
-    <Html>
-      <Head />
-      <Body style={{ fontFamily: "sans-serif", backgroundColor: "#f4f6f8" }}>
-        <Container style={{ backgroundColor: "#ffffff", padding: "32px", borderRadius: "8px" }}>
-          <Heading style={{ color: "#1b2a4a" }}>Project update: {bookTitle}</Heading>
-          <Text>Your self-publishing project status changed to: {status}</Text>
-        </Container>
-      </Body>
-    </Html>
+    <EmailLayout preview={`Your project is now ${status}.`} heading={`Project update: ${bookTitle}`}>
+      <P>Your self-publishing project is now: {status}.</P>
+      <CTA href={storeLink("/account/publishing")}>View your project</CTA>
+    </EmailLayout>
   );
 }

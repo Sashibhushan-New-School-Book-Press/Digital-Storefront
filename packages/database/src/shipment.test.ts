@@ -4,7 +4,8 @@ import { deliveryType, hasOnlinePart, nextShipmentStatus } from "./shipment";
 describe("nextShipmentStatus", () => {
   it("walks the happy path one step at a time", () => {
     expect(nextShipmentStatus("AWAITING_APPROVAL")).toBe("PROCESSING");
-    expect(nextShipmentStatus("PROCESSING")).toBe("SHIPPED");
+    expect(nextShipmentStatus("PROCESSING")).toBe("PREPARING");
+    expect(nextShipmentStatus("PREPARING")).toBe("SHIPPED");
     expect(nextShipmentStatus("SHIPPED")).toBe("OUT_FOR_DELIVERY");
     expect(nextShipmentStatus("OUT_FOR_DELIVERY")).toBe("DELIVERED");
   });

@@ -320,15 +320,23 @@ export function OrderChangesHistory({ order }: { order: OrderDetail }) {
         {order.cancellations.map((cancellation) => (
           <li key={cancellation.id} className="rounded-tile bg-tile px-4 py-3.5 text-sm inset-ring inset-ring-card-edge">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-bold">You cancelled {cancellation.itemIds.length === 1 ? "1 item" : `${cancellation.itemIds.length} items`}</p>
+              <p className="font-bold">
+                {cancellation.byStaff
+                  ? "We couldn't accept your printed items"
+                  : `You cancelled ${cancellation.itemIds.length === 1 ? "1 item" : `${cancellation.itemIds.length} items`}`}
+              </p>
               <time dateTime={cancellation.createdAt} className="text-[13px] text-ink-muted">
                 {formatOrderDate(cancellation.createdAt)}
               </time>
             </div>
-            <p className="mt-1 text-ink-muted">
-              {cancellation.itemIds.map((itemId) => byId.get(itemId)?.title).filter(Boolean).join(", ")}
-            </p>
-            <p className="mt-1 text-ink-muted">Reason: {cancellation.reasonLabel}</p>
+            {!cancellation.byStaff && (
+              <>
+                <p className="mt-1 text-ink-muted">
+                  {cancellation.itemIds.map((itemId) => byId.get(itemId)?.title).filter(Boolean).join(", ")}
+                </p>
+                <p className="mt-1 text-ink-muted">Reason: {cancellation.reasonLabel}</p>
+              </>
+            )}
             <p className="mt-1">{cancellationRefundText(cancellation.refundCents, cancellation.refundedAt)}</p>
           </li>
         ))}

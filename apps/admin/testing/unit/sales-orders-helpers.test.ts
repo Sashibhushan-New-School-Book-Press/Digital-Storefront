@@ -1,27 +1,22 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { shippingEmail, storefrontOrdersUrl } from "@/app/supply/sales-orders/customer";
+import { describe, expect, it, vi } from "vitest";
+import { customerEmailOf, shippingEmail } from "@/app/supply/sales-orders/customer";
 import { FILTERS, isSalesOrderFilter } from "@/app/supply/sales-orders/filters";
 
-// The Sales Orders page's small pure pieces: where order emails send the
-// customer, which address they go to for a guest, and the `?filter=` the
-// dashboard's "needs attention" links open the list with.
+// The Sales Orders page's small pure pieces: which address order emails go
+// to, and the `?filter=` the dashboard's "needs attention" links open the
+// list with. (customer.ts also schedules emails with `after()`, stubbed.)
 
-describe("storefrontOrdersUrl", () => {
-  afterEach(() => vi.unstubAllEnvs());
+vi.mock("next/server", () => ({ after: vi.fn() }));
 
-  it("points at My Orders on the storefront", () => {
-    vi.stubEnv("NEXT_PUBLIC_STOREFRONT_URL", " https://shop.example.test/ ");
-    expect(storefrontOrdersUrl()).toBe("https://shop.example.test/account/orders");
-  });
-
-  it("drops any path already on the storefront address", () => {
-    vi.stubEnv("NEXT_PUBLIC_STOREFRONT_URL", "https://shop.example.test/some/page?x=1");
-    expect(storefrontOrdersUrl()).toBe("https://shop.example.test/account/orders");
-  });
-
-  it.each(["", "   ", "not a url"])("leaves the button out when the storefront address is %j", (value) => {
-    vi.stubEnv("NEXT_PUBLIC_STOREFRONT_URL", value);
-    expect(storefrontOrdersUrl()).toBeNull();
+describe("customerEmailOf", () => {
+  it("prefers the account's address, then a guest's, then the one typed at checkout", () => {
+    const snapshot = { email: "typed@example.test" };
+    expect(customerEmailOf({ user: { email: "account@example.test" }, guestEmail: "guest@example.test", shippingAddress: snapshot })).toBe(
+      "account@example.test"
+    );
+    expect(customerEmailOf({ user: null, guestEmail: "guest@example.test", shippingAddress: snapshot })).toBe("guest@example.test");
+    expect(customerEmailOf({ user: null, guestEmail: null, shippingAddress: snapshot })).toBe("typed@example.test");
+    expect(customerEmailOf({ user: null, guestEmail: null, shippingAddress: null })).toBeNull();
   });
 });
 

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { prisma, type Prisma, type Role } from "@repo/database";
 import {
   deleteStaffAccount,
@@ -11,7 +12,7 @@ import {
   setStaffRole,
 } from "@repo/auth/server";
 import { assertRole, OWNER_ONLY_ROLES } from "@repo/auth/roles";
-import { sendStaffInvite } from "@repo/email";
+import { sendStaffInvite, sendStaffRemoved, sendStaffRoleChanged } from "@repo/email";
 import {
   INVITE_TTL_MS,
   INVITE_TTL_MINUTES,
@@ -20,10 +21,45 @@ import {
   hashInviteToken,
   inviteUrl,
 } from "@/lib/staff-invites";
-import { changeRoleSchema, inviteStaffSchema, removeStaffSchema } from "./schema";
+import { STAFF_ROLE_LABEL, changeRoleSchema, inviteStaffSchema, removeStaffSchema, type StaffRole } from "./schema";
 
 const ROLES_PATH = "/settings/roles";
 const fail = (message: string) => redirect(`${ROLES_PATH}?error=${encodeURIComponent(message)}`);
+
+/**
+ * Emails the invite link. Resend reports a refused send as `error` rather
+ * than throwing, so both count as "not sent": the caller tells the Owner,
+ * because an invite nobody received is worse than none.
+ */
+async function emailInvite(params: { to: string; name: string; token: string }): Promise<string | null> {
+  try {
+    const { error } = await sendStaffInvite({
+      to: params.to,
+      name: params.name,
+      inviteUrl: inviteUrl(await adminOrigin(), params.token),
+      expiresInMinutes: INVITE_TTL_MINUTES,
+    });
+    return error ? `Could not send the email: ${error.message}` : null;
+  } catch (error) {
+    return error instanceof Error ? `Could not send the email: ${error.message}` : "Could not send the invitation email.";
+  }
+}
+
+/** A staff email that mustn't hold up or undo the change: after the response, logged on failure, never retried. */
+function emailAfterResponse(what: string, send: () => Promise<{ error: unknown }>): void {
+  after(async () => {
+    try {
+      const { error } = await send();
+      if (error) console.error(`[staff] could not send the ${what} email`, error);
+    } catch (error) {
+      console.error(`[staff] could not send the ${what} email`, error);
+    }
+  });
+}
+
+function roleLabel(role: string): string {
+  return STAFF_ROLE_LABEL[role as StaffRole] ?? role;
+}
 
 /**
  * Owner adds a name + email; we create a one-time, 1-hour invite and email
@@ -61,18 +97,10 @@ export async function inviteStaff(formData: FormData) {
     },
   });
 
-  try {
-    const origin = await adminOrigin();
-    await sendStaffInvite({
-      to: email,
-      name,
-      inviteUrl: inviteUrl(origin, token),
-      invitedByEmail: owner!.email,
-      expiresInMinutes: INVITE_TTL_MINUTES,
-    });
-  } catch (error) {
+  const sendError = await emailInvite({ to: email, name, token });
+  if (sendError) {
     await prisma.staffInvite.delete({ where: { id: invite.id } });
-    fail(error instanceof Error ? `Could not send the email: ${error.message}` : "Could not send the invitation email.");
+    fail(sendError);
     return;
   }
 
@@ -134,17 +162,9 @@ export async function resendStaffInvite(id: string) {
     data: { tokenHash: hashInviteToken(token), expiresAt: new Date(Date.now() + INVITE_TTL_MS) },
   });
 
-  try {
-    const origin = await adminOrigin();
-    await sendStaffInvite({
-      to: invite.email,
-      name: invite.name,
-      inviteUrl: inviteUrl(origin, token),
-      invitedByEmail: owner!.email,
-      expiresInMinutes: INVITE_TTL_MINUTES,
-    });
-  } catch (error) {
-    fail(error instanceof Error ? `Could not send the email: ${error.message}` : "Could not send the invitation email.");
+  const sendError = await emailInvite({ to: invite.email, name: invite.name, token });
+  if (sendError) {
+    fail(sendError);
     return;
   }
 
@@ -203,6 +223,19 @@ export async function changeStaffRole(formData: FormData) {
     },
   });
 
+  // A2. A move to Read-only locks them out, so only a role that lets them in
+  // gets the sign-in button.
+  const signInUrl = role === "READER" ? null : `${await adminOrigin()}/sign-in`;
+  emailAfterResponse("role-change", () =>
+    sendStaffRoleChanged({
+      to: target.email,
+      name: target.name,
+      fromRole: roleLabel(target.role),
+      toRole: roleLabel(role),
+      signInUrl,
+    })
+  );
+
   revalidatePath(ROLES_PATH);
   redirect(`${ROLES_PATH}?roleChanged=1`);
 }
@@ -255,6 +288,9 @@ export async function removeStaff(formData: FormData) {
       diff: { email: target.email, role: target.role, name: target.name } as Prisma.InputJsonValue,
     },
   });
+
+  // A3, sent only once the account is really gone.
+  emailAfterResponse("access-removed", () => sendStaffRemoved({ to: target.email, name: target.name }));
 
   revalidatePath(ROLES_PATH);
   redirect(`${ROLES_PATH}?staffRemoved=1`);

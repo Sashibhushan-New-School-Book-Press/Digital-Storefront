@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
-import { createClient } from "@repo/auth/client";
-import { Callout, CheckList, Wrap, buttonClass } from "@/components/primitives";
+import { Callout, CheckList, Wrap } from "@/components/primitives";
+import { PASSWORD_RULES } from "@/lib/auth-schemas";
 
-// Shared by app/sign-in and app/sign-up (FR-5.1: registration and login via
-// email or Google). The benefits column is here because this storefront
-// allows guest checkout — the page has to earn the account rather than
-// assume it.
+// Shared by app/sign-in, app/sign-up, app/forgot-password and
+// app/reset-password. Email and password only: Google sign-in was removed
+// on purpose. The benefits column is there to earn the account rather
+// than assume it.
 
 const BENEFITS = [
   "Re-download every e-book you've bought, on any device",
@@ -61,38 +61,6 @@ export function SwitchLink({ href, next, children }: { href: string; next: strin
   );
 }
 
-export function GoogleButton({
-  label,
-  next,
-  onError,
-}: {
-  label: string;
-  next: string;
-  onError: (message: string) => void;
-}) {
-  async function handleGoogle() {
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}${next}` },
-    });
-    if (error) onError(friendlyAuthError(error, "sign-in"));
-  }
-
-  return (
-    <>
-      <div className="my-5 flex items-center gap-3">
-        <span className="h-px flex-1 bg-line" />
-        <span className="text-xs text-ink-subtle">or</span>
-        <span className="h-px flex-1 bg-line" />
-      </div>
-      <button type="button" onClick={handleGoogle} className={buttonClass("secondary", "md", "w-full")}>
-        {label}
-      </button>
-    </>
-  );
-}
-
 /**
  * Supabase's raw messages can reveal whether an address is registered
  * ("User already registered") and leak internals; show a fixed set instead.
@@ -103,7 +71,9 @@ export function friendlyAuthError(error: { message: string; status?: number; cod
     return "Too many attempts. Please wait a few minutes and try again.";
   }
   if (code === "weak_password") return "Choose a stronger password — at least 8 characters, not a common one.";
-  if (code === "email_not_confirmed") return "This account hasn't been activated yet. Please contact us to activate it.";
+  if (code === "email_not_confirmed") {
+    return "Please confirm your email first. Open the link we sent you when you created your account.";
+  }
   if (mode === "sign-up") return "We couldn't create that account. Check the details, or sign in if you already have one.";
   return "That email and password don't match. Please try again.";
 }
@@ -161,5 +131,25 @@ export function Field({
         </p>
       )}
     </div>
+  );
+}
+
+/** Ticks each PASSWORD_RULES entry off as the customer types. */
+export function PasswordChecklist({ password }: { password: string }) {
+  return (
+    <ul aria-label="Password requirements" className="-mt-2 grid gap-1 text-sm sm:grid-cols-2">
+      {PASSWORD_RULES.map((rule) => {
+        const met = rule.test(password);
+        return (
+          <li key={rule.label} className={`flex gap-2 ${met ? "text-ok" : "text-ink-muted"}`}>
+            <span aria-hidden className="w-3 font-bold">
+              {met ? "✓" : "•"}
+            </span>
+            {rule.label}
+            <span className="sr-only">{met ? " (done)" : " (not yet)"}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

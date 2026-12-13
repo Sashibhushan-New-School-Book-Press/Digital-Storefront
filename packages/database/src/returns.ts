@@ -3,10 +3,12 @@
  * send back, and how much comes back to them — the storefront's Refund &
  * Cancellation Policy (apps/web/app/(storefront)/refund-policy) in code.
  *
- * Cancel — instant, from My Orders, until the parcel ships:
- *  - a printed line while its parcel is AWAITING_APPROVAL or PROCESSING;
+ * Cancel — instant, from My Orders, until the parcel is being packed:
+ *  - a printed line while its parcel is AWAITING_APPROVAL or PROCESSING
+ *    (accepted); from PREPARING ("Preparing for dispatch") on, it can't be;
  *  - an e-book line until its PDF has been downloaded (in an order with a
- *    parcel, only until that parcel ships — after that it's a return).
+ *    parcel, only until that parcel is being packed — after that it's a
+ *    return).
  *  Everything still cancellable goes at once; the customer doesn't pick.
  *
  * Return — requested from My Orders once the parcel is DELIVERED and while
@@ -31,11 +33,17 @@
  * integration: staff send the money from the Razorpay dashboard (by bank
  * transfer or UPI for cash on delivery) and tick it off.
  *
+ * Refused — staff Deny a new order's parcel on the Sales Orders page. What
+ * that owes back (`refusalRefundCents`) is recorded as an `OrderCancellation`
+ * with the reason `REFUSED_BY_PRESS` and no lines, so it's listed under
+ * "Refunds to send" like any other refund. It never marks lines cancelled:
+ * an e-book in a refused order stays in the customer's library.
+ *
  * Pure data with `type`-only imports, so Client Components in either app can
  * use it — import it from `@repo/database/returns` there.
  */
 
-import type { FulfillmentType, OrderStatus, PaymentStatus, ReturnStatus, ShipmentStatus } from "@prisma/client";
+import type { FulfillmentType, OrderStatus, PaymentStatus, Prisma, ReturnStatus, ShipmentStatus } from "@prisma/client";
 
 const DAY_MS = 86_400_000;
 
@@ -66,8 +74,20 @@ export const RETURN_REASON_KEYS = Object.keys(RETURN_REASONS) as [ReturnReason, 
 /** The Press's fault — the delivery charge is refunded too. */
 const PRESS_FAULT_REASONS: ReadonlySet<string> = new Set<ReturnReason>(["DAMAGED", "WRONG_ITEM"]);
 
+/**
+ * The reason on the cancellation record staff refusing an order leaves
+ * behind. Not one of `CANCEL_REASONS`, so a customer can never pick it.
+ */
+export const REFUSED_BY_PRESS = "REFUSED_BY_PRESS";
+
+/** A cancellation record that's staff refusing the order, not the customer cancelling it. */
+export function isStaffRefusal(cancellation: { reason: string }): boolean {
+  return cancellation.reason === REFUSED_BY_PRESS;
+}
+
 /** The label for a stored reason. A key that's since been removed reads as "Another reason". */
 export function cancelReasonLabel(reason: string): string {
+  if (reason === REFUSED_BY_PRESS) return "We couldn't accept the order";
   return (CANCEL_REASONS as Record<string, string>)[reason] ?? CANCEL_REASONS.OTHER;
 }
 
@@ -145,6 +165,24 @@ export interface OrderFactsRow {
   returns: { status: ReturnStatus; reason: string; refundCents: number; items: { orderItemId: string; quantity: number }[] }[];
 }
 
+/** Just what `toOrderFacts` reads, for a query that only needs the rules. */
+export const ORDER_FACTS_INCLUDE = {
+  payment: { select: { status: true } },
+  items: {
+    select: {
+      id: true,
+      productId: true,
+      fulfillmentType: true,
+      includesEbook: true,
+      quantity: true,
+      unitPriceCents: true,
+      cancellationId: true,
+    },
+  },
+  cancellations: { select: { refundCents: true } },
+  returns: { select: { status: true, reason: true, refundCents: true, items: { select: { orderItemId: true, quantity: true } } } },
+} satisfies Prisma.OrderInclude;
+
 /**
  * Folds an order's rows into the facts the rules need. `downloadedProductIds`
  * are the products whose e-book file this order's customer has downloaded
@@ -196,6 +234,7 @@ export type LineBlock =
   | "SERVICE"
   | "RETURNED"
   | "EBOOK_DOWNLOADED"
+  | "PACKING"
   | "SHIPPED"
   | "NOT_DELIVERED"
   | "WINDOW_CLOSED";
@@ -207,6 +246,7 @@ export const LINE_BLOCK_MESSAGE: Record<LineBlock, string> = {
   SERVICE: "Publishing services are cancelled with our team — contact us with your order number.",
   RETURNED: "Already in a return.",
   EBOOK_DOWNLOADED: "Its e-book has been downloaded, so it can't be cancelled or returned.",
+  PACKING: "Your order is being packed for dispatch, so it can't be cancelled any more. Once it's delivered you can return this instead.",
   SHIPPED: "Your parcel has left us. Once it's delivered you can return this instead.",
   NOT_DELIVERED: "Can be returned once your parcel is delivered.",
   WINDOW_CLOSED: "The return window for this order has closed.",
@@ -219,6 +259,11 @@ function isLive(status: OrderStatus): boolean {
 
 const NOT_SHIPPED: readonly (ShipmentStatus | null)[] = ["AWAITING_APPROVAL", "PROCESSING"];
 const LEFT_US: readonly (ShipmentStatus | null)[] = ["SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"];
+
+/** Why a parcel that's past cancelling is: still being packed, or gone. */
+function parcelBlock(status: ShipmentStatus | null): "PACKING" | "SHIPPED" {
+  return status === "PREPARING" ? "PACKING" : "SHIPPED";
+}
 
 /** A printed line whose parcel staff refused is as good as cancelled. */
 function isGone(order: OrderFacts, line: OrderLineFacts): boolean {
@@ -236,10 +281,16 @@ export function cancelBlock(order: OrderFacts, line: OrderLineFacts): LineBlock 
   if (line.fulfillmentType === "SERVICE") return "SERVICE";
   if (line.returnedQuantity > 0) return "RETURNED";
   if (line.includesEbook && line.ebookDownloaded) return "EBOOK_DOWNLOADED";
-  if (line.fulfillmentType === "SHIP" && !NOT_SHIPPED.includes(order.shipmentStatus)) return "SHIPPED";
-  // An e-book bought with a parcel: "Cancel order" goes once the parcel has
-  // left, and the e-book is returned with the parcel instead.
-  if (line.fulfillmentType !== "SHIP" && hasParcel(order) && LEFT_US.includes(order.shipmentStatus)) return "SHIPPED";
+  if (line.fulfillmentType === "SHIP" && !NOT_SHIPPED.includes(order.shipmentStatus)) return parcelBlock(order.shipmentStatus);
+  // An e-book bought with a parcel: "Cancel order" goes once the parcel is
+  // being packed, and the e-book is returned with the parcel instead.
+  if (
+    line.fulfillmentType !== "SHIP" &&
+    hasParcel(order) &&
+    (order.shipmentStatus === "PREPARING" || LEFT_US.includes(order.shipmentStatus))
+  ) {
+    return parcelBlock(order.shipmentStatus);
+  }
   return null;
 }
 
@@ -337,6 +388,23 @@ export function planCancellation(order: OrderFacts): CancellationPlan | null {
     );
   }
   return { lineIds: [...ids], cancelsParcel, cancelsOrder, refundCents };
+}
+
+// ── Refusing ────────────────────────────────────────────────────────
+
+/**
+ * What staff refusing an order's parcel owes back: every printed line still
+ * in it, less its share of the discount, plus the delivery charge — never
+ * more than what's left of the order total. Nothing for cash on delivery,
+ * which hadn't been paid. A print + e-book line comes back in full and its
+ * e-book stays in the customer's library, as it always has on a refusal.
+ */
+export function refusalRefundCents(order: OrderFacts): number {
+  if (order.paymentStatus !== "CAPTURED") return 0;
+  const printed = order.items.filter((line) => line.fulfillmentType === "SHIP" && !line.cancelled);
+  if (!printed.length) return 0;
+  const value = printed.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
+  return Math.min(leftToRefundCents(order), discountedValueCents(order, value) + order.shippingCents);
 }
 
 // ── Returning ───────────────────────────────────────────────────────

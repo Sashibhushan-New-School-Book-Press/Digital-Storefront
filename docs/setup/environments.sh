@@ -655,7 +655,7 @@ s9() {
   local aref; aref=$(ref_of "${NEXT_PUBLIC_AUTH_SUPABASE_URL:-}")
   open_url "https://supabase.com/dashboard/project/$aref/auth/providers"
   step "Turn OFF 'Allow new users to sign up'."
-  step "Google and any other provider: disable, unless you've set up a staff-only Google client."
+  step "Google and any other provider: OFF. The admin signs in with email and password only."
   if ! is_dev; then
     step "Authentication settings: minimum password length 12, leaked-password protection on"
     step "  (if your plan has it), secure email change and secure password change on."
@@ -689,7 +689,7 @@ s10() {
   step "Create API key → name storefront-$SHORT → Sending access → domain $DOMAIN."
   ask_req RESEND_API_KEY "API key (re_…, hidden):" secret
   write_env RESEND_API_KEY "$RESEND_API_KEY"
-  local suggested="New School Book Press <orders@$DOMAIN>"
+  local suggested="Sashibhusan New School Book Press <no-reply@$DOMAIN>"
   ask EMAIL_FROM "From address (Enter = $suggested):"
   [[ -z "$EMAIL_FROM" ]] && EMAIL_FROM="$suggested"
   write_env EMAIL_FROM "$EMAIL_FROM"
@@ -707,8 +707,10 @@ s11() {
   step "Create one more key: supabase-smtp-$SHORT (Sending access). Supabase is its only use."
   open_url "https://supabase.com/dashboard/project/$ref/auth/smtp"
   step "Enable custom SMTP: host smtp.resend.com · port 465 · username resend · password = that key"
-  step "Sender email no-reply@$DOMAIN · sender name New School Book Press → Save."
-  step "Emails → Templates: put the Press's name in Confirm sign-up, Reset password and Magic link."
+  step "Sender email no-reply@$DOMAIN · sender name Sashibhusan New School Book Press → Save."
+  step "Emails → Templates: paste packages/email/supabase/confirm-signup.html into 'Confirm sign up'"
+  step "  (subject: Confirm your email) and reset-password.html into 'Reset password'"
+  step "  (subject: Reset your password). Their links must land on /auth/confirm."
   pause "Done?"
   open_url "https://supabase.com/dashboard/project/$ref/auth/url-configuration"
   step "Site URL: $NEXT_PUBLIC_STOREFRONT_URL"
@@ -716,7 +718,7 @@ s11() {
   is_dev && step "  …and http://localhost:3000/** if you'll sign in locally against dev."
   step "Sign In / Providers → Email: Confirm email ON · minimum password length 8 ·"
   step "  leaked-password protection on, if your plan has it."
-  step "Google or other providers: give each environment its own OAuth client with this project's callback URL."
+  step "Google and any other provider: OFF. The storefront signs in with email and password only."
   pause "Saved?"
 }
 
@@ -728,7 +730,7 @@ s12() {
   say "from this project — so it needs SMTP too."
   open_url "https://supabase.com/dashboard/project/$aref/auth/smtp"
   step "Same SMTP settings as stage 11 (a separate Resend key is tidier: supabase-smtp-admin-$SHORT)."
-  step "Sender no-reply@$DOMAIN · sender name New School Book Press → Save."
+  step "Sender no-reply@$DOMAIN · sender name Sashibhusan New School Book Press → Save."
   open_url "https://supabase.com/dashboard/project/$aref/auth/url-configuration"
   step "Site URL: $NEXT_PUBLIC_ADMIN_URL"
   step "Redirect URLs: exactly $NEXT_PUBLIC_ADMIN_URL/**"

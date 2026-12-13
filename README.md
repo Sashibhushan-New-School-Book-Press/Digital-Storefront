@@ -66,8 +66,9 @@ A brand-new Supabase project also needs some one-off setup:
   sorting, and is tag-cached.
 - Product pages, plus every homepage string, banner, FAQ, testimonial,
   menu and price rule read from the admin CMS.
-- Sign-up and sign-in, saved addresses and wishlist. The cart is saved to
-  the account.
+- Sign-up with email confirmation, sign-in and password reset (email and
+  password only), saved addresses and wishlist. The cart is saved to the
+  account.
 - Checkout: cash on delivery, or Razorpay (UPI, net banking, cards) with
   server-side re-pricing, discount codes and the signature-verified
   webhook.
@@ -84,9 +85,14 @@ A brand-new Supabase project also needs some one-off setup:
 - Website CMS: site settings, navigation, banners, homepage text, FAQs,
   testimonials, pricing and delivery rules, discount codes, menu
   categories.
-- Sales orders: accept or deny, ship (courier + tracking, email), deliver,
-  COD collection, customer cancellations, returns, and recording manual
-  refunds.
+- Sales orders: accept or deny, prepare for dispatch, ship (courier +
+  tracking), deliver, COD collection, customer cancellations, returns, and
+  recording manual refunds, including what a denied order is owed.
+
+**Email** (Resend, `packages/email`): welcome, order placed, every order
+step, order refused, refund sent, cancellations and returns; staff invite,
+role change and removal. Supabase Auth sends the sign-up confirmation and
+password reset from the templates in `packages/email/supabase/`.
 - Purchase orders and vendors: receiving adds stock.
 - Every change is recorded in an audit log.
 

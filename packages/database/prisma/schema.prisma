@@ -86,6 +86,8 @@ enum OrderStatus {
 enum ShipmentStatus {
   AWAITING_APPROVAL
   PROCESSING
+  /// "Preparing for dispatch": being packed. The customer can no longer cancel.
+  PREPARING
   SHIPPED
   OUT_FOR_DELIVERY
   DELIVERED

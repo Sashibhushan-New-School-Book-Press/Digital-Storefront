@@ -50,6 +50,8 @@ export interface OrderDetailItem {
 export interface OrderCancellationDetail {
   id: string;
   createdAt: string;
+  /** Not the customer's own: the refund record staff denying the order left (`REFUSED_BY_PRESS`). */
+  byStaff: boolean;
   reasonLabel: string;
   note: string | null;
   refundCents: number;
@@ -133,6 +135,7 @@ type StatusBadge = { label: string; tone: "ok" | "tile" | "brand" };
 const SHIPMENT_STATUS: Record<ShipmentStatus, StatusBadge> = {
   AWAITING_APPROVAL: { label: "Awaiting confirmation", tone: "tile" },
   PROCESSING: { label: "Processing", tone: "brand" },
+  PREPARING: { label: "Preparing for dispatch", tone: "brand" },
   SHIPPED: { label: "Shipping", tone: "ok" },
   OUT_FOR_DELIVERY: { label: "Out for delivery", tone: "ok" },
   DELIVERED: { label: "Delivered", tone: "ok" },
@@ -226,7 +229,11 @@ export function buildTrackingTimeline(order: OrderDetail, standardEta: string): 
         label: awaiting ? "Awaiting confirmation" : "Order confirmed",
         description: awaiting ? "We're checking your order and will confirm it shortly." : "We've confirmed your order.",
       },
-      { key: "processing", label: "Packing your order", description: "Your items are being picked and packed." },
+      {
+        key: "preparing",
+        label: "Preparing for dispatch",
+        description: "Your items are being packed. The order can no longer be cancelled.",
+      },
       {
         key: "shipped",
         label: "Shipping",
@@ -280,6 +287,9 @@ export function buildTrackingTimeline(order: OrderDetail, standardEta: string): 
     if (paidAt) kept.push({ ...steps[1]!, state: "done", at: paidAt });
     // The customer called it off themselves, rather than staff refusing it.
     const own = order.status === "REFUNDED" ? null : customerCancellation(order, parcelOnlyCancelled);
+    // Staff refused it: what that owes back, when the order was paid.
+    const refusal = order.cancellations.find((cancellation) => cancellation.byStaff) ?? null;
+    const refusalRefund = refusal ? cancellationRefundText(refusal.refundCents, refusal.refundedAt) : null;
     kept.push({
       key: order.status === "REFUNDED" ? "refunded" : "cancelled",
       label:
@@ -300,8 +310,12 @@ export function buildTrackingTimeline(order: OrderDetail, standardEta: string): 
                 .filter(Boolean)
                 .join(" ")
             : parcelOnlyCancelled
-              ? "We couldn't send the printed items in this order, so they were cancelled and are refunded to your original payment method. Your e-books stay in your digital library."
-              : "This order was cancelled. If you paid online, the amount is refunded to your original payment method.",
+              ? refusalRefund
+                ? `We couldn't accept the printed items in this order, so they were cancelled. ${refusalRefund} Your e-books stay in your digital library.`
+                : "We couldn't send the printed items in this order, so they were cancelled and are refunded to your original payment method. Your e-books stay in your digital library."
+              : refusalRefund
+                ? `We couldn't accept this order, so it was cancelled. ${refusalRefund}`
+                : "This order was cancelled. If you paid online, the amount is refunded to your original payment method.",
       state: "stopped",
       at: own?.createdAt ?? order.updatedAt,
     });
@@ -335,9 +349,8 @@ export function buildTrackingTimeline(order: OrderDetail, standardEta: string): 
  */
 function customerCancellation(order: OrderDetail, parcel: boolean): OrderCancellationDetail | null {
   const printed = new Set(order.items.filter((item) => item.fulfillmentType === "SHIP").map((item) => item.id));
-  const relevant = parcel
-    ? order.cancellations.filter((cancellation) => cancellation.itemIds.some((id) => printed.has(id)))
-    : order.cancellations;
+  const own = order.cancellations.filter((cancellation) => !cancellation.byStaff);
+  const relevant = parcel ? own.filter((cancellation) => cancellation.itemIds.some((id) => printed.has(id))) : own;
   return relevant.at(-1) ?? null;
 }
 
@@ -415,7 +428,8 @@ function returnSteps(order: OrderDetail): TrackingStep[] {
 function shipmentStepKey(status: ShipmentStatus, keys: string[]): string {
   const key: Record<ShipmentStatus, string> = {
     AWAITING_APPROVAL: "accepted",
-    PROCESSING: "processing",
+    PROCESSING: "accepted",
+    PREPARING: "preparing",
     SHIPPED: "shipped",
     OUT_FOR_DELIVERY: "out_for_delivery",
     DELIVERED: "delivered",

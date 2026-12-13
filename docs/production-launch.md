@@ -111,7 +111,8 @@ Run `bash docs/setup/admin-auth-project.sh` against the new project. It runs
 
 - [ ] "Allow new users to sign up" **off**. This also blocks OAuth
       sign-ups.
-- [ ] Google provider: configure it for this project, or disable it.
+- [ ] Google and every other OAuth provider: **off**. Staff sign in with
+      email and password only.
 - [ ] Minimum password length 12, leaked-password protection on.
 - [ ] Secure email change and secure password change on.
 - [ ] JWT expiry shortened (for example 900 s).
@@ -126,14 +127,18 @@ long unique password.
 - [ ] **Custom SMTP (mandatory).** Supabase's built-in mailer only reaches
       your team. Use Resend SMTP (`smtp.resend.com:465`, user `resend`,
       password = a Resend API key) with a From address on your domain.
-- [ ] Customise the confirm, reset and magic-link templates with the Press's
-      name.
-- [ ] Email confirmation on, minimum password length 8, leaked-password
+- [ ] Templates: paste `packages/email/supabase/confirm-signup.html` into
+      "Confirm sign up" (subject "Confirm your email") and
+      `reset-password.html` into "Reset password" (subject "Reset your
+      password"). Their links land on `/auth/confirm`, which signs the
+      customer in and sends the welcome email.
+- [ ] Email confirmation **on**, minimum password length 8, leaked-password
       protection on.
+- [ ] Google and every other OAuth provider: **off**. Customers sign in with
+      email and password only.
 - [ ] Site URL `https://www.<domain>`, and Redirect URLs exactly
       `https://www.<domain>/**`.
-- [ ] Review the Auth rate limits. Give any OAuth provider a production
-      client.
+- [ ] Review the Auth rate limits.
 
 ## Phase 5: Third-party services
 
@@ -141,7 +146,8 @@ long unique password.
   - Verify `<domain>` by adding its SPF and DKIM records (plus MX for
     bounces) in hPanel → DNS.
   - Add DMARC (`p=none` to start).
-  - Create the production key and set `EMAIL_FROM`.
+  - Create the production key and set `EMAIL_FROM` to
+    `Sashibhusan New School Book Press <no-reply@<domain>>` in both apps.
 - **Razorpay:**
   - Complete KYC; it needs the Phase 0 policy pages live.
   - Generate **live** keys.

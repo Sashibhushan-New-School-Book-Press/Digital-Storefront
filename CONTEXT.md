@@ -14,7 +14,8 @@ never shows code names; it uses the plain label.
   admin-auth Supabase project.
 - **Customer**: anyone with a storefront account. Role `READER`, or
   `SELF_PUB_AUTHOR` once they publish with the Press. A *Guest* is a
-  visitor who isn't signed in.
+  visitor who isn't signed in. Customers sign up with email and password
+  and confirm their email before the account works (no Google sign-in).
 - **Staff invite** (`StaffInvite`): a one-hour, single-use `/join/<token>`
   link the Owner sends. It's the only way a staff account is created.
 
@@ -61,25 +62,34 @@ never shows code names; it uses the plain label.
   parcel. A *mixed* order has both.
 - **Shipment status** (`Order.shipmentStatus`): where the parcel is, kept
   separate from `status`. The steps are Awaiting approval → Processing →
-  Shipping → Out for delivery → Delivered, or Cancelled. Staff move it, and
-  it's null when nothing ships.
+  Preparing for dispatch → Shipping → Out for delivery → Delivered, or
+  Cancelled. Staff move it, the customer is emailed at every step, and it's
+  null when nothing ships. Processing means accepted; *Preparing for
+  dispatch* (`PREPARING`) means being packed, after which the customer can
+  no longer cancel.
 - **Accept / Deny**: staff's decision on an order awaiting approval. A
-  *denial* sets the shipment to Cancelled, returns the copies to stock and
-  creates no cancellation record.
+  *denial* (or *refusal*) sets the shipment to Cancelled and returns the
+  copies to stock. On an order paid online it also records what's owed back
+  as a cancellation with the reason `REFUSED_BY_PRESS` and no lines, so it
+  shows under "Refunds to send"; admin shows it as "Denied by staff". It
+  never marks lines cancelled, so an e-book in the order stays in the
+  library.
 - **Cancellation** (`OrderCancellation`): the customer calls off what's
-  left of an order from My Orders, before the parcel ships. It covers the
-  printed lines and any undownloaded e-books, and it's instant: staff
-  don't approve it. Admin shows it as "Cancelled by customer".
+  left of an order from My Orders, before the parcel is being packed
+  (Preparing for dispatch). It covers the printed lines and any
+  undownloaded e-books, and it's instant: staff don't approve it. Admin
+  shows it as "Cancelled by customer". (A staff refusal's refund record
+  uses the same table; see *Accept / Deny*.)
 - **Return** (`OrderReturn`): the customer sends back delivered items within
   the **return window**: `policies.returnWindowDays`, counted from
   `Order.deliveredAt`. Printed copies must be in unopened packaging, and an
   e-book only qualifies if it was never downloaded. Staff decide it:
   Requested → Approved → Completed, or Rejected. Only one return can be
   open per order.
-- **Refund**: the money a cancellation or return owes back (`refundCents`).
-  There's no refund integration: staff refund by hand from the Razorpay
-  dashboard, or by bank transfer/UPI for COD, then record it as sent
-  (`refundedAt`).
+- **Refund**: the money a cancellation, refusal or return owes back
+  (`refundCents`). There's no refund integration: staff refund by hand from
+  the Razorpay dashboard, or by bank transfer/UPI for COD, then record it as
+  sent (`refundedAt`), which emails the customer.
 
 ## Digital delivery
 

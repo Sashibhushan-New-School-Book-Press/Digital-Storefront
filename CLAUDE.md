@@ -91,7 +91,7 @@ npm run seed --workspace=@repo/database   # CMS defaults + one sample service pa
 | `auth` | Supabase Auth: server helpers, browser helpers, the proxy middleware factory, roles. |
 | `payments` | Razorpay orders, payment and webhook signature checks. |
 | `storage` | Supabase Storage buckets for admin images and e-books; Vercel Blob staging and the malware scan for customer uploads. |
-| `email` | Resend + React Email templates. |
+| `email` | Every email both apps send (Resend + React Email; the wording is fixed here, not in the CMS), plus the two Supabase Auth templates in `supabase/`. |
 | `cache` | `cachedQuery()`, cache tags, TTL policy, the Redis tag ledger. |
 | `security` | CSP and headers, safe redirects and links, `rateLimit`, `securityEvent` logs. |
 | `ui` | Behavioural primitives (Button, Sheet, DropdownMenu, Accordion, `cn()`). |

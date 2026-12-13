@@ -40,10 +40,14 @@ export interface SalesOrderAddress {
   postalCode: string;
 }
 
-/** A customer's own cancellation from My Orders — instant, nothing to decide. */
+/**
+ * A customer's own cancellation from My Orders — instant, nothing to decide —
+ * or the refund record staff denying a paid order leaves (`byStaff`).
+ */
 export interface SalesOrderCancellation {
   id: string;
   createdAt: string;
+  byStaff: boolean;
   reasonLabel: string;
   note: string | null;
   refundCents: number;
@@ -413,8 +417,8 @@ function StatusButtons({
           disabled={pending}
           onClick={() => {
             const message = mixed
-              ? `Deny the printed items in order ${order.ref}? They'll be cancelled and their copies put back in stock. The customer keeps their e-book.`
-              : `Deny order ${order.ref}? It will be cancelled, its copies put back in stock, and the customer will see it as cancelled.`;
+              ? `Deny the printed items in order ${order.ref}? They'll be cancelled and their copies put back in stock. The customer keeps their e-book and is emailed. If it was paid online, its refund is added to "Refunds to send".`
+              : `Deny order ${order.ref}? It will be cancelled, its copies put back in stock, and the customer emailed. If it was paid online, its refund is added to "Refunds to send".`;
             if (window.confirm(message)) run("deny");
           }}
           className={buttonClass("danger", smallButton)}
@@ -444,7 +448,7 @@ function StatusButtons({
   );
 }
 
-/** Processing → Shipping: who's carrying the parcel and its tracking number, both required. */
+/** Preparing for dispatch → Shipping: who's carrying the parcel and its tracking number, both required. */
 function ShippingForm({
   order,
   pending,
@@ -577,12 +581,13 @@ function SalesOrderDialog({
   }, []);
 
   const offline = order.deliveryType !== "ONLINE";
-  // Denying an order that was paid online doesn't refund it — there's no
-  // refund integration yet, so say what's left to do by hand. (A customer's
-  // own cancellation works its refund out, below.)
+  // An order denied before refusals recorded their refund has nothing under
+  // "Cancellations and returns" saying what's owed, so say it here. (Newer
+  // refusals, and the customer's own cancellations, work it out below.)
   const refundDue =
     order.customerCancelled !== "ORDER" &&
     order.customerCancelled !== "PARCEL" &&
+    !order.cancellations.some((cancellation) => cancellation.byStaff) &&
     (order.shipmentStatus === "CANCELLED" || order.status === "CANCELLED") &&
     order.payment?.status === "CAPTURED";
   const address = order.shippingAddress;
@@ -765,14 +770,22 @@ function OrderChanges({ order, onError }: { order: SalesOrderRow; onError: (mess
         {order.cancellations.map((cancellation) => (
           <li key={cancellation.id} className="rounded-tile border border-line-strong p-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Pill tone="off">Cancelled by customer</Pill>
+              <Pill tone="off">{cancellation.byStaff ? "Denied by staff" : "Cancelled by customer"}</Pill>
               <span className="text-[13px] text-ink-muted">{dateTimeFormat.format(new Date(cancellation.createdAt))}</span>
             </div>
-            <p className="mt-2 text-ink">{cancellation.items.join(", ")}</p>
-            <p className="mt-1 text-ink-muted">Reason: {cancellation.reasonLabel}</p>
-            {cancellation.note && <p className="mt-1 text-ink-muted">Customer&apos;s note: {cancellation.note}</p>}
+            {cancellation.byStaff ? (
+              <p className="mt-2 text-ink">The printed items in this order. The customer was emailed.</p>
+            ) : (
+              <>
+                <p className="mt-2 text-ink">{cancellation.items.join(", ")}</p>
+                <p className="mt-1 text-ink-muted">Reason: {cancellation.reasonLabel}</p>
+                {cancellation.note && <p className="mt-1 text-ink-muted">Customer&apos;s note: {cancellation.note}</p>}
+              </>
+            )}
             <p className="mt-1 text-[13px] text-ink-muted">
-              Copies went back in stock automatically. Nothing for you to approve.
+              {cancellation.byStaff
+                ? "Copies went back in stock automatically."
+                : "Copies went back in stock automatically. Nothing for you to approve."}
             </p>
             <RefundLine
               kind="cancellation"
