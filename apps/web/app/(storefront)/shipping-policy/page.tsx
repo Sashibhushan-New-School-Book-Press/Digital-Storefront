@@ -5,6 +5,7 @@ import { getPolicyDetails } from "@/lib/policies";
 import { formatINRWhole } from "@/lib/format";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/shipping-policy" },
   title: "Shipping & Delivery Policy",
   description: "Where we deliver, how long it takes, what it costs, and how e-books and services are delivered.",
 };

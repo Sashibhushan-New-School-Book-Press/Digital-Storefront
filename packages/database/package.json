@@ -7,6 +7,7 @@
   "types": "./src/client.ts",
   "exports": {
     ".": "./src/client.ts",
+    "./book-formats": "./src/book-formats.ts",
     "./discounts": "./src/discounts.ts",
     "./shipment": "./src/shipment.ts",
     "./returns": "./src/returns.ts",

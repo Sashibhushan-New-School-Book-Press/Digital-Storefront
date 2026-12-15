@@ -74,8 +74,10 @@ A brand-new Supabase project also needs some one-off setup:
   webhook.
 - My Orders, with shipment tracking, cancel order and return order.
 - My Library: entitled e-book downloads with a per-customer allowance.
-- Policy pages (privacy, terms, refund, shipping, contact), sitemap and
-  robots.
+- Policy pages (privacy, terms, refund, shipping, contact), About, sitemap
+  and robots.txt (with Content-Signal).
+- For AI agents: JSON-LD, canonical URLs, `/llms.txt`, a Markdown homepage
+  (`/index.md`, or `Accept: text/markdown`) and read-only WebMCP tools.
 
 **Back office**
 - Owner-invited staff with roles (Support / Editor / Owner). There's no

@@ -14,6 +14,12 @@ import { DummyPage } from "@/components/marketing/dummy-page";
  * always resolves a static sibling folder (books, services, …) before
  * falling into this dynamic one, so it only ever catches slugs the admin
  * created.
+ *
+ * It has a route group of its own, `(menu)`, with no `loading.tsx` above it.
+ * It catches every unknown top-level path (`/llms.tx`, `/wp-login.php`, a
+ * typo), and with no loading boundary the lookup finishes before the
+ * response starts, so `notFound()` answers a real 404 rather than a
+ * streamed 200 with a noindex tag. Don't add a loading boundary here.
  */
 
 /**
@@ -40,8 +46,8 @@ function loadMenuEntry(slug: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const [product, category] = await loadMenuEntry(slug);
-  if (product) return { title: product.name };
-  if (category) return { title: category.name };
+  if (product) return { title: product.name, alternates: { canonical: `/${slug}` } };
+  if (category) return { title: category.name, alternates: { canonical: `/${slug}` } };
   return {};
 }
 

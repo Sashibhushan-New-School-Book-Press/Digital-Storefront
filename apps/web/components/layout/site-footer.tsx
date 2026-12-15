@@ -5,7 +5,8 @@ import { SAMPLE_FOOTER_NAV, SAMPLE_SITE_SETTINGS } from "@/lib/sample-data";
 import { groupCatalogItemsByCategory } from "@/lib/catalog";
 import { FOOTER_COLUMNS } from "@/lib/navigation";
 import { Wrap } from "@/components/primitives";
-import { isHttpsUrl, isSafeHref } from "@repo/security/href";
+import { isSafeHref } from "@repo/security/href";
+import { socialLinkEntries } from "@/lib/contact";
 
 // Admin-controlled (Settings > Site Settings and Settings > Navigation in
 // apps/admin), falling back to sample settings and nav in preview mode.
@@ -20,15 +21,8 @@ export async function SiteFooter() {
     withFallback(() => getCachedFooterLinks(), SAMPLE_FOOTER_NAV),
   ]);
 
-  const socialLinks =
-    settings.socialLinks && typeof settings.socialLinks === "object"
-      ? Object.fromEntries(
-          // CMS-supplied: only ever render real https profile links.
-          Object.entries(settings.socialLinks as Record<string, unknown>).filter(
-            (entry): entry is [string, string] => typeof entry[1] === "string" && isHttpsUrl(entry[1])
-          )
-        )
-      : null;
+  // CMS-supplied: only ever render real https profile links.
+  const socialLinks = socialLinkEntries(settings.socialLinks);
 
   const departments = groupCatalogItemsByCategory();
 
@@ -86,18 +80,17 @@ export async function SiteFooter() {
                   {settings.contactPhone}
                 </a>
               )}
-              {socialLinks &&
-                Object.entries(socialLinks).map(([name, href]) => (
-                  <a
-                    key={name}
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="capitalize hover:underline"
-                  >
-                    {name}
-                  </a>
-                ))}
+              {socialLinks.map(([name, href]) => (
+                <a
+                  key={name}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="capitalize hover:underline"
+                >
+                  {name}
+                </a>
+              ))}
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">

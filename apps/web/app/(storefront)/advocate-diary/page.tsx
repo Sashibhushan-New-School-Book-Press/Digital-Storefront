@@ -19,6 +19,7 @@ import {
 import { FaqList } from "@/components/marketing";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/advocate-diary" },
   title: "Advocate's Diary (Naya Bandhu)",
   description:
     "The Naya Bandhu Advocate's Diary — an annual day-planner and ready-reckoner for practising advocates, printed by Shashibhushan's New School Book Press. 25% of every sale is pledged to the trust.",

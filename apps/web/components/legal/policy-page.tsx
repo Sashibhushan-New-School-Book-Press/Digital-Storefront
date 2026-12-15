@@ -4,6 +4,19 @@ import { Breadcrumb, Callout, PageHeader, Standfirst, Wrap } from "@/components/
 import { POLICY_PAGES } from "@/lib/navigation";
 
 /**
+ * Headings, paragraphs, lists and links inside a reading-width article, so a
+ * page body stays plain JSX. The policy pages and the About page share it.
+ */
+export const PROSE_CLASS = cn(
+  "max-w-[68ch] text-[15px] leading-[1.65] text-ink-muted",
+  "[&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-ink [&>section:first-child>h2]:mt-0",
+  "[&_h3]:mb-2 [&_h3]:mt-6 [&_h3]:text-ink",
+  "[&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mb-1.5",
+  "[&_a]:font-bold [&_a]:text-ink [&_a]:underline [&_a]:underline-offset-2",
+  "[&_strong]:text-ink"
+);
+
+/**
  * The shared frame for the policy pages: the tinted header, a side nav that
  * links every policy to every other one (Razorpay's reviewers and customers
  * both look for them together), and a reading-width article whose headings,
@@ -61,18 +74,7 @@ export function PolicyPage({
           </ul>
         </nav>
 
-        <article
-          className={cn(
-            "max-w-[68ch] text-[15px] leading-[1.65] text-ink-muted",
-            "[&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-ink [&>section:first-child>h2]:mt-0",
-            "[&_h3]:mb-2 [&_h3]:mt-6 [&_h3]:text-ink",
-            "[&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mb-1.5",
-            "[&_a]:font-bold [&_a]:text-ink [&_a]:underline [&_a]:underline-offset-2",
-            "[&_strong]:text-ink"
-          )}
-        >
-          {children}
-        </article>
+        <article className={PROSE_CLASS}>{children}</article>
       </Wrap>
     </>
   );

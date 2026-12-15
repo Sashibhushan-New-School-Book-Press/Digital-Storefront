@@ -24,6 +24,13 @@ export const RESERVED_SLUGS = [
   "bulk-publishing",
   "indoor-plants",
   "api",
+  "educational-material",
+  "payment",
+  "sign-up",
+  "forgot-password",
+  "reset-password",
+  "auth",
+  "about",
   // apps/web's policy pages (POLICY_PAGES in its lib/navigation.ts).
   "privacy-policy",
   "terms",

@@ -17,6 +17,7 @@ import {
 import { FaqList } from "@/components/marketing";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/indoor-plants" },
   title: "Indoor Plants (Chatterjee's Green Veranda)",
   description:
     "Chatterjee's Green Veranda — a small, well-chosen collection of indoor plants raised in Kolkata. Book a nursery visit or a local delivery; 25% of every sale is pledged to the trust.",

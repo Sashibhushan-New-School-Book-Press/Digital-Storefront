@@ -8,11 +8,12 @@ import { POLICY_PAGES } from "@/lib/navigation";
 
 // Rebuilt at most hourly; a new or unpublished product shows up (or drops
 // out) on the next rebuild. Admin-created Products Menu pages are left out —
-// they're still blank placeholders (`(storefront)/[slug]`).
+// they're still blank placeholders (`(menu)/[slug]`).
 export const revalidate = 3600;
 
 const STATIC_PATHS = [
   "/",
+  "/about",
   "/services",
   "/self-publishing",
   "/bulk-publishing",

@@ -301,6 +301,35 @@ export const CONTENT_GROUPS = [
       },
     ],
   },
+  {
+    id: "about",
+    title: "About us page",
+    description:
+      "The About us page, linked from the footer. The list of what we sell follows the department bar, and the email, phone and address come from Site Settings.",
+    entries: [
+      {
+        key: "about.standfirst",
+        label: "Summary",
+        help: "One sentence under the page heading.",
+        defaultValue: "A book press making books, learning materials and publishing services for readers, schools, advocates and authors.",
+      },
+      {
+        key: "about.body",
+        label: "Who we are",
+        help: "A few short paragraphs. Leave an empty line between paragraphs.",
+        multiline: true,
+        defaultValue:
+          "We print and sell books in paperback, hardcover and e-book editions, along with educational charts, worksheets, activity puzzles and teaching aids for classrooms and homes.\n\nFor advocates we publish the Naya Bandhu Advocate's Diary, and we build the Naya Bandhu app and the Digital Tracking System.\n\nAuthors can publish with us too: a single self-published title, an e-book conversion, or a bulk print run for a school or institution.",
+      },
+      {
+        key: "about.trust",
+        label: "Giving back",
+        help: "Shown under its own heading. Leave empty to hide the section.",
+        multiline: true,
+        defaultValue: "25% of sale volume funds the Sashibhusan Book Press Memorial Trust.",
+      },
+    ],
+  },
 ] as const satisfies readonly ContentGroup[];
 
 /** Every key in the registry, as a union — so a typo in apps/web won't compile. */

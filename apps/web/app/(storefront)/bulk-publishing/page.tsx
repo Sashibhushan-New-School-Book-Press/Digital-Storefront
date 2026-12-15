@@ -18,6 +18,7 @@ import {
 import { FaqList, PlanBand } from "@/components/marketing";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/bulk-publishing" },
   title: "Bulk Publishing",
   description:
     "Volume printing and publishing for schools, coaching centres, libraries and institutions ordering the same title in quantity — offset pricing, ISBN, warehousing and split delivery.",

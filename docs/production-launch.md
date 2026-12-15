@@ -49,7 +49,12 @@ refund, shipping and contact, all linked from the footer. Before launch:
       registered business name, GSTIN, Grievance Officer name + email, and
       the courts with jurisdiction.
 - [ ] Check that Site Settings' contact email, phone and address are the
-      real ones.
+      real ones (the seed's `orders@yourdomain.com` is still live as of
+      2026-12-15). They also go into the JSON-LD and `/llms.txt`.
+- [ ] Add the social profile links in Site Settings: the full profile URL,
+      not just the site's homepage. They become the Organization's
+      `sameAs`, which agents use to confirm who the business is.
+- [ ] Review the About us page copy (*Homepage text* → "About us page").
 - [ ] Have a lawyer or CA review all five pages against how the business
       actually runs: return window, dispatch time, manual refunds.
 

@@ -4,6 +4,7 @@ import { ContactLinks, PolicyPage, PolicySection } from "@/components/legal/poli
 import { getPolicyDetails } from "@/lib/policies";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/privacy-policy" },
   title: "Privacy Policy",
   description: "What personal data we collect, why, who we share it with, and your rights under India's DPDP Act.",
 };

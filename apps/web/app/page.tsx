@@ -1,13 +1,15 @@
-import { prisma } from "@repo/database";
+import type { Metadata } from "next";
 import { withFallback } from "@/lib/safe-fetch";
-import { listingEntryTags } from "@repo/cache/tags";
-import { productsCache, reviveDates } from "@/lib/products-cache";
-import { bookToListing, type BookWithEditions } from "@/lib/books";
+import { bookToListing } from "@/lib/books";
+import { loadHomeBooks, popularFirst } from "@/lib/home-books";
 import { getCachedBanners, getCachedContent, getCachedFaqs, getCachedTestimonials } from "@/lib/cms";
-import { SAMPLE_BANNERS, SAMPLE_BOOKS, SAMPLE_FAQS, SAMPLE_TESTIMONIALS } from "@/lib/sample-data";
+import { SAMPLE_BANNERS, SAMPLE_FAQS, SAMPLE_TESTIMONIALS } from "@/lib/sample-data";
 import { SectionHead, Stars, Wrap } from "@/components/primitives";
 import { ProductScroller, ProductTile, type ProductTileData } from "@/components/commerce/product-tile";
 import { safeHrefOr } from "@repo/security/href";
+import { getSiteFacts } from "@/lib/site-facts";
+import { faqPageNode, organizationNode, websiteNode } from "@/lib/structured-data";
+import { JsonLd } from "@/components/primitives/json-ld";
 import {
   DigitalTechBand,
   EducationalLearningBand,
@@ -67,31 +69,21 @@ const PUBLISHING_ITEMS: ProductLineItem[] = [
 const LIFESTYLE_ITEM: ProductLineItem = { label: "Indoor Plants (Chatterjee's Green Veranda)", href: "/indoor-plants" };
 const LIFESTYLE_IMAGE = "/images/indoor-plants.png";
 
-// The newest published books with their editions, cached with the books
-// listing (`catalogue:BOOK`, `lib/products-cache`). `productLine` keeps charts /
-// worksheets / teaching materials — PHYSICAL_BOOK for fulfilment — out.
-const cachedLatestBooks = productsCache(
-  "home-latest",
-  () => listingEntryTags("BOOK"),
-  () =>
-    prisma.product.findMany({
-      where: { productLine: "BOOK", isPublished: true },
-      include: { editions: { select: { format: true, priceCents: true, stockQty: true } } },
-      orderBy: { createdAt: "desc" },
-      take: 24,
-    })
-);
+// The canonical URL (against the root layout's `metadataBase`), and the
+// Markdown version of this page for agents: `/index.md`, which proxy.ts also
+// serves at `/` to a request that asks for `Accept: text/markdown`.
+export const metadata: Metadata = {
+  alternates: { canonical: "/", types: { "text/markdown": "/index.md" } },
+};
 
 export default async function HomePage() {
-  const [bookRows, banners, testimonials, faqs, content] = await Promise.all([
-    withFallback(
-      async () => (await cachedLatestBooks()).map((row): BookWithEditions => reviveDates(row)),
-      SAMPLE_BOOKS as BookWithEditions[]
-    ),
+  const [bookRows, banners, testimonials, faqs, content, facts] = await Promise.all([
+    loadHomeBooks(),
     withFallback(() => getCachedBanners(), SAMPLE_BANNERS),
     withFallback(() => getCachedTestimonials(), SAMPLE_TESTIMONIALS),
     withFallback(() => getCachedFaqs(), SAMPLE_FAQS),
     getCachedContent(),
+    getSiteFacts(),
   ]);
 
   // One tile per title, led by its cheapest printed edition (or the e-book
@@ -124,11 +116,12 @@ export default async function HomePage() {
     })
   );
 
-  const popular = [...allBooks].sort((a, b) => (b.reviewCount ?? 0) - (a.reviewCount ?? 0)).slice(0, 8);
+  const popular = popularFirst(allBooks);
   const banner = banners[0];
 
   return (
     <>
+      <JsonLd nodes={[organizationNode(facts), websiteNode(facts), faqPageNode(facts.baseUrl, faqs)]} />
       <Hero
         eyebrow={banner?.eyebrow ?? undefined}
         title={banner?.title ?? "Your story, published your way."}

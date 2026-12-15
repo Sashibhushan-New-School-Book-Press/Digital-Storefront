@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LISTING_LINES } from "@/lib/product-lines";
 import { LineListingPage } from "../_shared/line-pages";
 
-export const metadata: Metadata = { title: "Worksheets and Activity Puzzles" };
+export const metadata: Metadata = { title: "Worksheets and Activity Puzzles", alternates: { canonical: "/educational-material/worksheets-activity-puzzles" } };
 
 // Every published `Product` the admin's Worksheets and Activity Puzzles section wrote — see
 // `../_shared/line-pages`.

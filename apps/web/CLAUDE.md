@@ -59,17 +59,24 @@ Tests live in `testing/`; see `docs/testing.md`.
 
 **Route groups:**
 - `app/(storefront)/` is public: catalogue, product and service pages,
-  policy pages, the publishing landing pages.
+  policy pages, About, the publishing landing pages.
   - `educational-material/books` is the books listing and detail.
   - The other three Educational Materials lines share `_shared/` and
     `lib/product-lines.ts`.
   - The Advocate's Diary, Naya Bandhu, Digital Tracking System, Indoor
     Plants and Bulk Publishing pages are static and not backed by
     products yet.
+- `app/(menu)/[slug]` is the Products Menu page, and catches every unknown
+  top-level path. Its group has no `loading.tsx`, so a miss is a real 404.
 - `app/(account)/` holds orders, library, wishlist, addresses and
   publishing.
 - `app/(checkout)/` holds `cart`, then `payment`. `checkout` only redirects
   to `cart`.
+- **There is no `app/loading.tsx`.** A loading boundary starts the streamed
+  response, and after that `notFound()` can only render the 404 page with
+  a 200 status. Each group has its own `loading.tsx` re-exporting
+  `components/layout/page-loading.tsx`. Detail pages under `(storefront)`
+  still answer a missing slug with a streamed 200 plus `noindex`.
 - `app/api/` holds `webhooks/razorpay` (the payment source of truth),
   `library/[assetId]` (entitlement-checked download), `books`
   (catalogue paging) and `revalidate` (admin's cache-expiry ping).
@@ -144,8 +151,27 @@ set:
     every miss.
 - **SEO.** Per-product fields (`metaTitle`, `metaDescription`,
   `ogImageUrl`) render through `generateMetadata` on the product detail
-  pages. `app/sitemap.ts` and `app/robots.ts` index only the production
-  deployment (`DEPLOY_ENV`/`VERCEL_ENV`).
+  pages. `app/sitemap.ts` and `app/robots.txt` (`lib/robots-txt.ts`) index
+  only the production deployment (`DEPLOY_ENV`/`VERCEL_ENV`).
+  - Every public page sets its own `alternates.canonical`, resolved against
+    the root layout's `metadataBase` (`siteUrl()`). Never set one in a
+    layout: every page below would inherit it.
+  - robots.txt is a route because it carries `Content-Signal: search=yes,
+    ai-input=yes, ai-train=no`, the business's choice.
+- **Agent-readable surfaces.** All read the same cached data as the pages.
+  - JSON-LD (`lib/structured-data.ts`, rendered by `primitives/json-ld.tsx`):
+    Organization, WebSite and FAQPage on the homepage; AboutPage and
+    ContactPage; Book/Product/Service on the detail pages. The business
+    facts come from `getSiteFacts()` (`lib/site-facts.ts`), `sameAs` from
+    the Site Settings social links.
+  - `/llms.txt` and `/index.md` (`lib/agent-markdown.ts`, loaded by
+    `lib/agent-docs.ts`). `proxy.ts` serves `/index.md` at `/` when
+    `Accept` prefers `text/markdown`; it's `no-store` so no shared cache can
+    hand it to a browser.
+  - WebMCP (`components/layout/webmcp-tools.tsx`): read-only in-browser
+    agent tools, `search_catalogue`, `list_site_pages`,
+    `get_contact_details`. Nothing may touch the cart, orders or accounts.
+  - There's no MCP server, so no `/.well-known/mcp/server-card.json`.
 
 ## Cart, pricing, checkout
 

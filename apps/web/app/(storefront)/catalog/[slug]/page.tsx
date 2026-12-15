@@ -18,7 +18,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const item = findCatalogItem(slug);
-  return item ? { title: item.title } : {};
+  return item ? { title: item.title, alternates: { canonical: `/catalog/${item.slug}` } } : {};
 }
 
 const FLOW_COPY = {

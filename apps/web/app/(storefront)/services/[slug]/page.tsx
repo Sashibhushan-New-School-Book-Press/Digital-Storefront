@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { getSiteFacts } from "@/lib/site-facts";
+import { absoluteUrl, productNode } from "@/lib/structured-data";
+import { JsonLd } from "@/components/primitives/json-ld";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@repo/database";
@@ -47,6 +50,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const product = await loadProduct(slug);
   if (!isListedService(product)) return {};
   return {
+    alternates: { canonical: `/services/${slug}` },
     title: product.metaTitle || product.title,
     description: product.metaDescription || product.description || undefined,
     openGraph: product.ogImageUrl ? { images: [product.ogImageUrl] } : undefined,
@@ -63,13 +67,26 @@ const PROCESS = [
 // FR-2.3: service package detail — features, price, turnaround.
 export default async function ServiceDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const product = await loadProduct(slug);
+  const [product, facts] = await Promise.all([loadProduct(slug), getSiteFacts()]);
   if (!isListedService(product)) notFound();
+
+  const structuredData = productNode({
+    baseUrl: facts.baseUrl,
+    path: `/services/${product.slug}`,
+    kind: "service",
+    name: product.title,
+    description: product.metaDescription || product.description,
+    image: absoluteUrl(facts.baseUrl, product.coverImageUrl),
+    sku: product.id,
+    sellerName: facts.name,
+    offers: [{ priceCents: product.priceCents, available: true }],
+  });
 
   const features = (product.description ?? "").split("\n").filter(Boolean);
 
   return (
     <>
+      <JsonLd nodes={[structuredData]} />
       <Wrap>
         <Breadcrumb
           trail={[

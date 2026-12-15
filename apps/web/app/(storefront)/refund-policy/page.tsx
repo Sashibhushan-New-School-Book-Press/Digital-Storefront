@@ -4,6 +4,7 @@ import { ContactLinks, PolicyPage, PolicySection } from "@/components/legal/poli
 import { getPolicyDetails } from "@/lib/policies";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/refund-policy" },
   title: "Refund & Cancellation Policy",
   description: "How to cancel an order, return a printed item, and when e-books and publishing services can be refunded.",
 };

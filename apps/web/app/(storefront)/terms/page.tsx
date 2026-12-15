@@ -4,6 +4,7 @@ import { ContactLinks, PolicyPage, PolicySection } from "@/components/legal/poli
 import { getPolicyDetails } from "@/lib/policies";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/terms" },
   title: "Terms & Conditions",
   description: "The terms that apply when you use this website or buy books, e-books and publishing services from us.",
 };

@@ -15,6 +15,7 @@ import {
 import { FaqList, PlanBand } from "@/components/marketing";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/naya-bandhu" },
   title: "Naya Bandhu (Application)",
   description:
     "Naya Bandhu is a mobile case-diary and hearing-reminder app for practising advocates — cause-list import, limitation alerts and an encrypted document vault, on iOS and Android.",

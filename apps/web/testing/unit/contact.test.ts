@@ -5,6 +5,8 @@ import {
   isMobileDevice,
   isMobileRequest,
   mailtoUrl,
+  profileUrls,
+  socialLinkEntries,
   whatsAppAppUrl,
   whatsAppLinks,
   whatsAppUrl,
@@ -148,5 +150,27 @@ describe("isMobileDevice", () => {
   it("agrees with the server on phones", () => {
     expect(isMobileDevice(UA.iPhone, 5)).toBe(true);
     expect(isMobileDevice(UA.androidPhone, 5)).toBe(true);
+  });
+});
+
+describe("socialLinkEntries", () => {
+  it("keeps only https links from the Site Settings object", () => {
+    expect(
+      socialLinkEntries({ instagram: "https://instagram.com/press", twitter: "javascript:alert(1)", facebook: 42 })
+    ).toEqual([["instagram", "https://instagram.com/press"]]);
+  });
+
+  it("is empty for anything that isn't an object of links", () => {
+    expect(socialLinkEntries(null)).toEqual([]);
+    expect(socialLinkEntries("https://instagram.com/press")).toEqual([]);
+    expect(socialLinkEntries(["https://instagram.com/press"])).toEqual([]);
+  });
+});
+
+describe("profileUrls", () => {
+  it("keeps profile pages and drops a site's bare homepage", () => {
+    expect(
+      profileUrls({ instagram: "https://instagram.com/press", twitter: "https://twitter.com", facebook: "https://facebook.com/" })
+    ).toEqual(["https://instagram.com/press"]);
   });
 });

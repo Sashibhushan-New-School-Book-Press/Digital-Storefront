@@ -211,6 +211,7 @@ export const FOOTER_COLUMNS: NavColumn[] = [
   {
     title: "Let us help",
     items: [
+      { label: "About us", href: "/about" },
       { label: "Track an order", href: "/account/orders" },
       { label: "Digital library", href: "/account/library" },
       { label: "Your cart", href: "/cart" },

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAuthMiddleware } from "@repo/auth/middleware";
 import { buildContentSecurityPolicy, createNonce, cspHeaderName, originOf } from "@repo/security/headers";
+import { prefersMarkdown } from "@/lib/content-negotiation";
 
 /**
  * Runs on every page request:
@@ -11,6 +12,9 @@ import { buildContentSecurityPolicy, createNonce, cspHeaderName, originOf } from
  *  2. on the signed-in areas only, refreshes the Supabase session and
  *     redirects signed-out visitors to /sign-in. Per-page role checks (e.g.
  *     the author dashboard) happen in the page/layout itself (Section 3.3).
+ *
+ * An agent asking for the homepage with `Accept: text/markdown` is served
+ * its Markdown version (app/index.md) at the same URL instead.
  */
 const PROTECTED_PATHS = [/^\/account(\/|$)/, /^\/self-publishing\/wizard(\/|$)/];
 
@@ -38,6 +42,11 @@ function contentSecurityPolicy(nonce: string): string {
 }
 
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  if (pathname === "/" && (request.method === "GET" || request.method === "HEAD") && prefersMarkdown(request.headers.get("accept"))) {
+    return NextResponse.rewrite(new URL("/index.md", request.url));
+  }
+
   const nonce = createNonce();
   const csp = contentSecurityPolicy(nonce);
 
@@ -59,7 +68,7 @@ export const config = {
     {
       // Pages only: skip static assets, image files, and API routes (JSON
       // responses and webhooks need no CSP and shouldn't pay for a nonce).
-      source: "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico|txt|xml|woff2?)$).*)",
+      source: "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico|txt|xml|md|woff2?)$).*)",
       // Prefetches are rendered with the nonce of the navigation that uses them.
       missing: [
         { type: "header", key: "next-router-prefetch" },

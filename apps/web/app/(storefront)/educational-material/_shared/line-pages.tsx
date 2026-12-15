@@ -12,6 +12,9 @@ import type { ListingLine } from "@/lib/product-lines";
 import { BooksCatalogue } from "@/components/commerce/books-catalogue";
 import { ProductPage, type ProductPageData } from "@/components/commerce/product-page";
 import type { ProductTileData } from "@/components/commerce/product-tile";
+import { getSiteFacts } from "@/lib/site-facts";
+import { absoluteUrl, productNode } from "@/lib/structured-data";
+import { JsonLd } from "@/components/primitives/json-ld";
 
 /**
  * The listing and detail pages shared by the three simpler Educational
@@ -74,6 +77,7 @@ export async function lineProductMetadata(line: ListingLine, slug: string): Prom
   const product = await loadLineProduct(line, slug);
   if (!product) return {};
   return {
+    alternates: { canonical: `${line.base}/${slug}` },
     title: product.metaTitle || product.title,
     description: product.metaDescription || product.description || undefined,
     openGraph: product.ogImageUrl ? { images: [product.ogImageUrl] } : undefined,
@@ -81,12 +85,35 @@ export async function lineProductMetadata(line: ListingLine, slug: string): Prom
 }
 
 export async function LineProductPage({ line, slug }: { line: ListingLine; slug: string }) {
-  const [product, pricing, relatedRows] = await Promise.all([
+  const [product, pricing, relatedRows, facts] = await Promise.all([
     loadLineProduct(line, slug),
     getCachedPricingConfig(),
     withFallback(async () => (await cachedLineRelated(line.productLine, slug)).map((row) => reviveProduct(row)), []),
+    getSiteFacts(),
   ]);
   if (!product) notFound();
+
+  const rating = productRating(product);
+  const structuredData = productNode({
+    baseUrl: facts.baseUrl,
+    path: `${line.base}/${product.slug}`,
+    kind: "product",
+    name: product.title,
+    description: product.description,
+    image: absoluteUrl(facts.baseUrl, product.coverImageUrl),
+    sku: product.id,
+    sellerName: facts.name,
+    offers: [
+      {
+        priceCents: product.priceCents,
+        available:
+          product.inventoryStatus !== "OUT_OF_STOCK" &&
+          product.inventoryStatus !== "COMING_SOON" &&
+          !(product.stockQty !== null && product.stockQty <= 0),
+      },
+    ],
+    rating: rating === undefined ? null : { value: rating, count: product.reviewCount },
+  });
 
   const related: ProductTileData[] = relatedRows.map((row) => ({
     id: row.id,
@@ -103,19 +130,22 @@ export async function LineProductPage({ line, slug }: { line: ListingLine; slug:
   }));
 
   return (
-    <ProductPage
-      line={line}
-      related={related}
-      pricing={pricing}
-      product={
-        {
-          ...product,
-          type: "PHYSICAL_BOOK",
-          genre: undefined,
-          rating: productRating(product),
-          reviewCount: product.reviewCount,
-        } as ProductPageData
-      }
-    />
+    <>
+      <JsonLd nodes={[structuredData]} />
+      <ProductPage
+        line={line}
+        related={related}
+        pricing={pricing}
+        product={
+          {
+            ...product,
+            type: "PHYSICAL_BOOK",
+            genre: undefined,
+            rating,
+            reviewCount: product.reviewCount,
+          } as ProductPageData
+        }
+      />
+    </>
   );
 }

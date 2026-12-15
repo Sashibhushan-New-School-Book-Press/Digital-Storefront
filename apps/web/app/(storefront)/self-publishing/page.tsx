@@ -16,7 +16,7 @@ import {
 } from "@/components/primitives";
 import { FaqList, PlanBand } from "@/components/marketing";
 
-export const metadata: Metadata = { title: "Self-Publishing" };
+export const metadata: Metadata = { title: "Self-Publishing", alternates: { canonical: "/self-publishing" } };
 
 // FR-6.1: entry point for the guided self-publishing wizard. The real
 // implementation is a multi-step Server Action flow persisting a draft

@@ -20,6 +20,32 @@ for (const path of ["/", "/educational-material/books", "/orders", "/settings/ro
   });
 }
 
+test("robots.txt turns every crawler and AI use away @smoke", async ({ request }) => {
+  const response = await request.get("/robots.txt");
+
+  expect(response.status()).toBe(200);
+  const text = await response.text();
+  expect(text).toContain("Disallow: /");
+  expect(text).toContain("Content-Signal: search=no, ai-input=no, ai-train=no");
+  expect(text).not.toContain("Sitemap:");
+});
+
+for (const path of ["/.well-known/mcp/server-card.json", "/sitemap.xml"]) {
+  test(`${path} is a plain 404, not a sign-in redirect @smoke`, async ({ request }) => {
+    const response = await request.get(path, { maxRedirects: 0 });
+
+    expect(response.status()).toBe(404);
+  });
+}
+
+test("a signed-out 404 doesn't show the staff menu @smoke", async ({ page }) => {
+  // `.txt` skips the proxy, so this is Next's own not-found page.
+  const response = await page.goto("/llms.txt");
+
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("link", { name: "Dashboard" })).toHaveCount(0);
+});
+
 test("the public paths are anchored: /joinx is not /join @smoke", async ({ page }) => {
   await page.goto("/joinx");
 

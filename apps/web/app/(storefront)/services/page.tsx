@@ -21,7 +21,7 @@ import {
 } from "@/components/primitives";
 import { FaqList, PlanBand } from "@/components/marketing";
 
-export const metadata: Metadata = { title: "Publishing Services" };
+export const metadata: Metadata = { title: "Publishing Services", alternates: { canonical: "/services" } };
 
 // FR-2.3: service-package catalogue. The comparison table is the centre
 // of this page — three fixed prices, and what separates them.

@@ -17,6 +17,8 @@
  *   the click does nothing: an accepted trade-off.
  */
 
+import { isHttpsUrl } from "@repo/security/href";
+
 export type DeviceLinks = { mobile: string; desktop: string };
 
 /**
@@ -102,4 +104,27 @@ export function isMobileRequest(userAgent: string | null, chUaMobile?: string | 
  */
 export function isMobileDevice(userAgent: string, maxTouchPoints: number): boolean {
   return MOBILE_UA.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+}
+
+/**
+ * The social profiles from Site Settings (`socialLinks`, a JSON object of
+ * name → URL), as `[name, url]` pairs. CMS-supplied, so only real https
+ * links are kept. The footer renders these as links.
+ */
+export function socialLinkEntries(value: unknown): [string, string][] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return Object.entries(value as Record<string, unknown>).filter(
+    (entry): entry is [string, string] => typeof entry[1] === "string" && isHttpsUrl(entry[1])
+  );
+}
+
+/**
+ * The same profiles as structured-data `sameAs` URLs: only links that name a
+ * profile, so a bare `https://instagram.com` (the sample settings, a
+ * half-filled form) isn't claimed as the business's own page.
+ */
+export function profileUrls(value: unknown): string[] {
+  return socialLinkEntries(value)
+    .map(([, href]) => href.trim())
+    .filter((href) => new URL(href).pathname.replace(/\/+$/, "") !== "");
 }

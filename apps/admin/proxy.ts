@@ -18,6 +18,15 @@ import { buildContentSecurityPolicy, createNonce, cspHeaderName, originOf } from
 // Anchored: `/join/<token>` is public, `/joinx` is not.
 const PUBLIC_PATHS = /^\/(?:sign-in|forgot-password|reset-password|unauthorized|join)(?:\/|$)/;
 
+// Where crawlers and AI agents look for discovery files: an MCP server card
+// under /.well-known, a sitemap. This app publishes none, so they get a bare
+// 404 here rather than a sign-in redirect, which an agent reads as "this
+// exists". Answered in the proxy, not by Next's not-found page, which would
+// render the staff menu around it for a signed-out visitor. A real
+// /.well-known file added later needs a carve-out here. (`/robots.txt` and
+// `/llms.txt` never reach the proxy: `.txt` is outside the matcher.)
+const DISCOVERY_PATHS = /^\/(?:\.well-known|sitemap\.xml)(?:\/|$)/;
+
 const auth = createAuthMiddleware({
   allowedRoles: ADMIN_ROLES,
   signInPath: "/sign-in",
@@ -40,6 +49,13 @@ function contentSecurityPolicy(nonce: string): string {
 }
 
 export async function proxy(request: NextRequest) {
+  if (DISCOVERY_PATHS.test(request.nextUrl.pathname)) {
+    return new NextResponse("Not found\n", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+
   const nonce = createNonce();
   const csp = contentSecurityPolicy(nonce);
 

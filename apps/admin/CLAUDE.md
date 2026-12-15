@@ -49,6 +49,14 @@ Tests live in `testing/`; see `docs/testing.md`.
     `/forgot-password`, `/reset-password`, `/unauthorized` and `/join/*`.
     The match is on exact segments, so `/joinx` is not public.
   - Every response gets the nonce CSP and the security headers.
+  - Agents and crawlers are turned away: `app/robots.txt` disallows
+    everything (Content-Signal all `no`), every page is `noindex`, and
+    `/.well-known/*` and `/sitemap.xml` get a bare 404 from the proxy
+    (`DISCOVERY_PATHS`). There's deliberately no sitemap, llms.txt or
+    JSON-LD.
+  - `AppShell` shows no chrome without a signed-in staff member, so a
+    signed-out 404 (a `.txt` or image path the proxy doesn't see) never
+    shows the staff menu.
 - **Three checks, each required.**
   1. The proxy, which only redirects.
   2. `await requireStaffPage()` (`lib/guard.ts`) at the top of every page

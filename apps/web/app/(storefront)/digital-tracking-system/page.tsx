@@ -17,6 +17,7 @@ import {
 import { FaqList, PlanBand } from "@/components/marketing";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/digital-tracking-system" },
   title: "Digital Tracking System",
   description:
     "The Digital Tracking System is register-and-custody software for chambers, clinics and small institutions — case files, exhibits and assets with a full custody trail, SLA timers and one-click exports.",

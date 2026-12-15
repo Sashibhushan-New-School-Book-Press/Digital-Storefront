@@ -77,7 +77,11 @@ export function AppShell({
   const sidebarWidth = useSyncExternalStore(subscribeSidebarWidth, getSidebarWidth, getServerSidebarWidth);
   const handleWidthChange = useCallback((width: number) => setSidebarWidth(width), []);
 
-  if (NO_CHROME_ROUTES.includes(pathname) || NO_CHROME_PREFIXES.some((p) => pathname.startsWith(p))) {
+  // No staff member signed in, no chrome: the staff menu is never shown to
+  // the public. Besides the routes above, a signed-out visitor can only meet
+  // Next's 404 page, for a path the proxy doesn't see (`/llms.txt`, any
+  // other `.txt` or image path).
+  if (!userName || NO_CHROME_ROUTES.includes(pathname) || NO_CHROME_PREFIXES.some((p) => pathname.startsWith(p))) {
     return <main className="min-h-screen">{children}</main>;
   }
 

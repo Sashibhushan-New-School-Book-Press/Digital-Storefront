@@ -5,6 +5,7 @@ import { getCachedSiteSettings } from "@/lib/cms";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { ContactButtons } from "@/components/layout/contact-buttons";
+import { AgentTools } from "@/components/layout/agent-tools";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { QueryProvider } from "@/components/layout/query-provider";
 import { WishlistProvider } from "@/components/commerce/wishlist-provider";
@@ -14,6 +15,7 @@ import { withFallback } from "@/lib/safe-fetch";
 import { SAMPLE_SITE_SETTINGS } from "@/lib/sample-data";
 import { emailLinks, isMobileRequest, whatsAppLinks } from "@/lib/contact";
 import { headers } from "next/headers";
+import { siteUrl } from "@/lib/site-url";
 
 // Graphik is the reference face and isn't licensed here; Inter is the
 // closest grotesque available and the only weights the design uses are
@@ -25,6 +27,10 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await withFallback(() => getCachedSiteSettings(), SAMPLE_SITE_SETTINGS);
   return {
+    // Resolves each page's relative `alternates.canonical` (and Open Graph
+    // URLs) against the public origin. A page sets its own canonical: one
+    // here would be inherited by every page that didn't override it.
+    metadataBase: new URL(siteUrl()),
     title: settings.metaTitle || settings.siteName,
     description: settings.metaDescription ?? undefined,
     openGraph: settings.ogImageUrl
@@ -67,6 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <main className="flex-1">{children}</main>
               <SiteFooter />
               <ContactButtons whatsApp={whatsApp} email={email} mobileGuess={mobileGuess} />
+              <AgentTools />
             </WishlistProvider>
           </QueryProvider>
         </ThemeProvider>

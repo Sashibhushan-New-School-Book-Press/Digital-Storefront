@@ -5,7 +5,7 @@ import { BOOKS_PAGE_SIZE, parseBookQuery } from "@/lib/books-query";
 import { BOOKS_LINE } from "@/lib/product-lines";
 import { BooksCatalogue } from "@/components/commerce/books-catalogue";
 
-export const metadata: Metadata = { title: "Books" };
+export const metadata: Metadata = { title: "Books", alternates: { canonical: "/educational-material/books" } };
 
 // FR-2.1: the whole book catalogue — printed and digital editions of every
 // title on one page, with genre/format/price/rating filtering and sorting.
